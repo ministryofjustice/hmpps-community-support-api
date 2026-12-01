@@ -20,6 +20,9 @@ class ReferralOffenceSentence(
   @Column(name = "person_id", nullable = false)
   val personId: UUID,
 
+  @Column(name = "sentence_event_id")
+  var sentenceEventId: Long? = null,
+
   @Column(name = "offence")
   var offence: String? = null,
 

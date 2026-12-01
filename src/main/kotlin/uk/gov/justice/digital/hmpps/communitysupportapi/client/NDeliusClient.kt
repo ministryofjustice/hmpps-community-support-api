@@ -11,6 +11,7 @@ import reactor.core.publisher.Mono
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.CommunityManagerDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.HomeOfficeInterestDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.NDeliusOffenceAndSentenceDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.NDeliusReferralRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.PersonalDetailsAndCircumstancesDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
 
@@ -21,6 +22,8 @@ class NDeliusClient(
   companion object {
     private val log = LoggerFactory.getLogger(this::class.java)
   }
+
+  fun submitReferral(request: NDeliusReferralRequest): Nothing = throw UnsupportedOperationException("nDelius referral submission is not implemented for ${request.referralId}")
 
   fun getPersonalDetailsAndCircumstancesByCrn(crn: String): PersonalDetailsAndCircumstancesDto {
     log.debug("Retrieving Circumstances for crn {}", crn)

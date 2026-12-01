@@ -12,12 +12,14 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.NeedsInterpreterBffR
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.OffenceSentenceInfoBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ProbationPractitionerDetailsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectionDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SentenceCandidateDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SentenceCandidatesDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ServiceDaysPageDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ServiceEndDatePageDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.TaskListStatusResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.arns.CommunitySupportRiskDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.CommunityManagerDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.OffenceSentenceDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.NDeliusOffenceAndSentenceDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.toTriState
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.value
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
@@ -47,7 +49,6 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepos
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.RiskInformationRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.util.toFormattedDateOfBirthLong
 import uk.gov.justice.digital.hmpps.communitysupportapi.validation.PersonIdentifierValidator
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -107,9 +108,10 @@ class DraftReferralService(
     val communityServiceProvider = communityServiceProviderRepository.findById(providerId)
       .orElseThrow { NotFoundException("Community Service Provider not found for id $providerId") }
 
-    val associatedPdus = pduRepository.findByReferenceDataContractAreaId(communityServiceProvider.referenceDataContractArea.id)
-      .map { it.name }
-      .sorted()
+    val associatedPdus =
+      pduRepository.findByReferenceDataContractAreaId(communityServiceProvider.referenceDataContractArea.id)
+        .map { it.name }
+        .sorted()
 
     val identifier = identifierValidator.validate(person.identifier)
     val crn = if (identifier is PersonIdentifier.Crn) identifier.value else ""
@@ -318,52 +320,79 @@ class DraftReferralService(
     )
   }
 
-  fun getOffenceSentenceDetails(referralId: UUID): OffenceSentenceInfoBffResponseDto {
+  fun getOffenceSentenceDetails(referralId: UUID, sentenceId: String? = null): OffenceSentenceInfoBffResponseDto {
     val referral = referralRepository.findById(referralId)
       .orElseThrow { NotFoundException("Referral not found for id $referralId") }
 
     val person = personRepository.findById(referral.personId)
       .orElseThrow { NotFoundException("Person not found for referral $referralId") }
 
-    val crn = getCrn(person)
+    val crn = getCrnForSentence(person)
       ?: throw ValidationException("Cannot retrieve offence sentence details for a person identified by prison number")
 
-    val savedOffenceSentence = referralOffenceSentenceRepository.findByReferralId(referralId)
+    val saved = referralOffenceSentenceRepository.findByReferralId(referralId)
+    if (saved?.sentenceEventId != null) {
+      if (sentenceId != null && sentenceId != saved.sentenceEventId.toString()) {
+        throw ValidationException("Selected sentence has changed")
+      }
+      return OffenceSentenceInfoBffResponseDto.from(person, crn, saved)
+    }
 
-    // Temporary: GET returns simulated offence/date values and overlays persisted user-input licence fields from DB.
-    val offenceSentenceInfo = buildOffenceSentenceInfo()
-
-    val latestOffenceSentenceInfo = offenceSentenceInfo.copy(
-      hasLicenceConditionsOrZones = savedOffenceSentence?.hasLicenceConditionsOrZones,
-      licenceConditionsOrZonesDetails = savedOffenceSentence?.licenceConditionsOrZonesDetails,
+    val candidates = nDeliusService.getOffenceAndSentenceByCrn(crn)
+    if (candidates.size != 1) throw ValidationException("A sentence must be selected for referral $referralId")
+    if (sentenceId != null && sentenceId != candidates.single().eventId.toString()) {
+      throw ValidationException("Selected sentence is no longer available")
+    }
+    val preview = ReferralOffenceSentence(
+      id = UUID.randomUUID(),
+      referralId = referralId,
+      personId = person.id,
+      expectedReleaseDate = saved?.expectedReleaseDate,
+      hasLicenceConditionsOrZones = saved?.hasLicenceConditionsOrZones,
+      licenceConditionsOrZonesDetails = saved?.licenceConditionsOrZonesDetails,
+      createdAt = OffsetDateTime.now(),
+      createdBy = referral.createdBy,
     )
-
-    return OffenceSentenceInfoBffResponseDto.from(person, crn, latestOffenceSentenceInfo)
+    applyCandidate(preview, candidates.single())
+    return OffenceSentenceInfoBffResponseDto.from(person, crn, preview)
   }
 
-  // Temporary simulation for offence/date until external APIs are integrated;
-  // expectedReleaseDate wins only if future, otherwise sentenceEndDate.
-  private fun buildOffenceSentenceInfo(
-    sentenceEndDate: LocalDate? = null,
-    expectedReleaseDate: LocalDate? = null,
-    today: LocalDate = LocalDate.now(),
-  ): OffenceSentenceDto {
-    // Fallback placeholder values until nDelius/Prison API contracts are confirmed and wired in.
-    val sentenceEndDateFromNDelius = sentenceEndDate ?: today.plusMonths(1)
-    val expectedReleaseDateFromPrison = expectedReleaseDate ?: today.minusDays(1)
-
-    val resolvedExpectedReleaseDate = expectedReleaseDateFromPrison.takeIf { it.isAfter(today) }
-    val resolvedSentenceEndDate = sentenceEndDateFromNDelius.takeIf { resolvedExpectedReleaseDate == null }
-
-    return OffenceSentenceDto(
-      offence = "Theft",
-      offenceSubCategory = "Shoplifting",
-      outcome = "Community order",
-      expectedReleaseDate = resolvedExpectedReleaseDate,
-      sentenceEndDate = resolvedSentenceEndDate,
-      hasLicenceConditionsOrZones = null,
-      licenceConditionsOrZonesDetails = null,
+  fun getSentenceCandidates(referralId: UUID): SentenceCandidatesDto {
+    val referral = referralRepository.findById(referralId)
+      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
+    val person = personRepository.findById(referral.personId)
+      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val crn = getCrnForSentence(person) ?: throw ValidationException("No CRN available for referral $referralId")
+    return SentenceCandidatesDto(
+      candidates = nDeliusService.getOffenceAndSentenceByCrn(crn).sortedBy { it.eventId }.map(SentenceCandidateDto::from),
+      selectedSentenceId = referralOffenceSentenceRepository.findByReferralId(referralId)?.sentenceEventId?.toString(),
     )
+  }
+
+  @Transactional
+  fun selectSentence(referralId: UUID, userId: UUID, sentenceId: String): OffenceSentenceInfoBffResponseDto {
+    val referral = referralRepository.findById(referralId)
+      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
+    if (referral.submittedEvent != null) throw ValidationException("Cannot change sentence for a submitted referral")
+    val person = personRepository.findById(referral.personId)
+      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val crn = getCrnForSentence(person) ?: throw ValidationException("No CRN available for referral $referralId")
+    val selectedId = sentenceId.toLongOrNull() ?: throw ValidationException("Invalid sentence identifier")
+    val existing = referralOffenceSentenceRepository.findByReferralId(referralId)
+    if (existing?.sentenceEventId == selectedId) return OffenceSentenceInfoBffResponseDto.from(person, crn, existing)
+    val candidate = nDeliusService.getOffenceAndSentenceByCrn(crn).find { it.eventId == selectedId }
+      ?: throw ValidationException("Selected sentence is no longer available")
+    val record = existing ?: ReferralOffenceSentence(
+      id = UUID.randomUUID(),
+      referralId = referralId,
+      personId = person.id,
+      createdAt = OffsetDateTime.now(),
+      createdBy = userId,
+    )
+    applyCandidate(record, candidate)
+    record.updatedAt = OffsetDateTime.now()
+    record.updatedBy = userId
+    return OffenceSentenceInfoBffResponseDto.from(person, crn, referralOffenceSentenceRepository.save(record))
   }
 
   @Transactional
@@ -374,59 +403,24 @@ class DraftReferralService(
   ): OffenceSentenceInfoBffResponseDto {
     val referral = referralRepository.findById(referralId)
       .orElseThrow { NotFoundException("Referral not found for id $referralId") }
+    if (referral.submittedEvent != null) throw ValidationException("Cannot change sentence for a submitted referral")
 
     val person = personRepository.findById(referral.personId)
       .orElseThrow { NotFoundException("Person not found for referral $referralId") }
 
-    val crn = getCrn(person).orEmpty()
+    val crn = getCrnForSentence(person).orEmpty()
 
     val validatedRequest = request.validateAndNormalise()
 
-    val offenceSentenceInfo = normaliseOffenceSentenceDatesForUpsert(
-      OffenceSentenceDto(
-        offence = validatedRequest.offence,
-        offenceSubCategory = validatedRequest.offenceSubCategory,
-        outcome = validatedRequest.outcome,
-        sentenceEndDate = validatedRequest.sentenceEndDate,
-        expectedReleaseDate = validatedRequest.expectedReleaseDate,
-        hasLicenceConditionsOrZones = validatedRequest.hasLicenceConditionsOrZones,
-        licenceConditionsOrZonesDetails = validatedRequest.licenceConditionsOrZonesDetails,
-      ),
-    )
-
-    val existingRecord = referralOffenceSentenceRepository.findByReferralId(referralId)
-
-    if (existingRecord == null) {
-      referralOffenceSentenceRepository.save(
-        ReferralOffenceSentence(
-          id = UUID.randomUUID(),
-          referralId = referralId,
-          personId = person.id,
-          offence = offenceSentenceInfo.offence,
-          offenceSubCategory = offenceSentenceInfo.offenceSubCategory,
-          outcome = offenceSentenceInfo.outcome,
-          sentenceEndDate = offenceSentenceInfo.sentenceEndDate,
-          expectedReleaseDate = offenceSentenceInfo.expectedReleaseDate,
-          hasLicenceConditionsOrZones = offenceSentenceInfo.hasLicenceConditionsOrZones,
-          licenceConditionsOrZonesDetails = offenceSentenceInfo.licenceConditionsOrZonesDetails,
-          createdAt = OffsetDateTime.now(),
-          createdBy = userId,
-        ),
-      )
-    } else {
-      existingRecord.offence = offenceSentenceInfo.offence
-      existingRecord.offenceSubCategory = offenceSentenceInfo.offenceSubCategory
-      existingRecord.outcome = offenceSentenceInfo.outcome
-      existingRecord.sentenceEndDate = offenceSentenceInfo.sentenceEndDate
-      existingRecord.expectedReleaseDate = offenceSentenceInfo.expectedReleaseDate
-      existingRecord.hasLicenceConditionsOrZones = offenceSentenceInfo.hasLicenceConditionsOrZones
-      existingRecord.licenceConditionsOrZonesDetails = offenceSentenceInfo.licenceConditionsOrZonesDetails
-      existingRecord.updatedAt = OffsetDateTime.now()
-      existingRecord.updatedBy = userId
-      referralOffenceSentenceRepository.save(existingRecord)
-    }
-
-    return OffenceSentenceInfoBffResponseDto.from(person, crn, offenceSentenceInfo)
+    if (validatedRequest.sentenceId != null) selectSentence(referralId, userId, validatedRequest.sentenceId)
+    val record = referralOffenceSentenceRepository.findByReferralId(referralId)
+      ?: throw ValidationException("A sentence must be selected for referral $referralId")
+    if (record.sentenceEventId == null) throw ValidationException("A sentence must be selected for referral $referralId")
+    record.hasLicenceConditionsOrZones = validatedRequest.hasLicenceConditionsOrZones
+    record.licenceConditionsOrZonesDetails = validatedRequest.licenceConditionsOrZonesDetails
+    record.updatedAt = OffsetDateTime.now()
+    record.updatedBy = userId
+    return OffenceSentenceInfoBffResponseDto.from(person, crn, referralOffenceSentenceRepository.save(record))
   }
 
   fun getAdditionalInformationForTheDeliveryPartner(referralId: UUID): AdditionalInformationForTheDeliveryPartnerBffResponseDto {
@@ -535,10 +529,11 @@ class DraftReferralService(
     is PersonIdentifier.PrisonerNumber -> null
   }
 
-  private fun normaliseOffenceSentenceDatesForUpsert(offenceSentenceInfo: OffenceSentenceDto): OffenceSentenceDto = if (offenceSentenceInfo.expectedReleaseDate != null) {
-    offenceSentenceInfo.copy(sentenceEndDate = null)
-  } else {
-    offenceSentenceInfo
+  private fun getCrnForSentence(person: Person): String? = when (
+    val identifier = identifierValidator.validate(person.identifier)
+  ) {
+    is PersonIdentifier.Crn -> identifier.value
+    is PersonIdentifier.PrisonerNumber -> cprProbationService.getPersonDetails(identifier).person.knownCrns.firstOrNull()
   }
 
   fun getCheckDraftReferralDetailsPage(referralId: UUID): CheckDraftReferralDetailsBffResponseDto {
@@ -560,7 +555,9 @@ class DraftReferralService(
     val communityServiceProvider = communityServiceProviderRepository.findByReferralId(referralId)
       ?: throw NotFoundException("Community service not found for referral $referralId")
 
-    val offenceSentenceInfo = buildOffenceSentenceInfo()
+    val offenceSentenceInfo = referralOffenceSentenceRepository.findByReferralId(referralId)
+      ?: throw NotFoundException("Offence sentence not found for referral $referralId")
+
     val ppDetails = getProbationPractitionerDetailsForReferral(referralId)
 
     return CheckDraftReferralDetailsBffResponseDto.from(
@@ -603,11 +600,20 @@ class DraftReferralService(
         pduRepository.findByName(pduName)?.let { Pdu(id = it.id, name = it.name) }
       }
       val probationOffice = communityManagerDto.communityManager?.officeName?.let { officeName ->
-        referenceDataService.getProbationOfficeIdByName(officeName)?.let { officeId -> ProbationOfficeSummary(id = officeId, name = officeName) }
+        referenceDataService.getProbationOfficeIdByName(officeName)
+          ?.let { officeId -> ProbationOfficeSummary(id = officeId, name = officeName) }
       }
       return ProbationPractitionerDetailsBffResponseDto.from(communityManagerDto, pdu, probationOffice)
     }
 
     return ProbationPractitionerDetailsBffResponseDto.empty()
+  }
+
+  private fun applyCandidate(record: ReferralOffenceSentence, candidate: NDeliusOffenceAndSentenceDto) {
+    record.sentenceEventId = candidate.eventId
+    record.offence = candidate.offence.description
+    record.offenceSubCategory = candidate.offenceSubCategory.description
+    record.outcome = candidate.outcome.description
+    record.sentenceEndDate = candidate.sentenceEndDate?.toLocalDate()
   }
 }
