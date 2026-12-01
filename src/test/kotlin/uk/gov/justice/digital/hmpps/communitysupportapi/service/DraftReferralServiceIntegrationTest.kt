@@ -10,6 +10,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CodeDescriptionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ProbationPractitionerDetails
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
@@ -27,9 +28,11 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonAdditio
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ProbationPractitionerDetailsRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.CRN
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.createCprProbationPersonDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.createHomeOfficeInterest
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.createPersonDetailsAndCircumstances
+import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.NDeliusOffenceAndSentenceDtoFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.util.toJson
 import java.time.OffsetDateTime
 import java.util.*
@@ -440,6 +443,41 @@ class DraftReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(updated?.phoneNumber).isEqualTo("0987654321")
       assertThat(updated?.updatedBy).isEqualTo(referralUser.id)
       assertThat(result.phoneNumber).isEqualTo("0987654321")
+    }
+  }
+
+  @Nested
+  inner class GetOffenceSentenceDetails {
+    @Test
+    fun `should return offence and sentence details from nDelius`() {
+      val referralUser = referralHelper.ensureReferralUser()
+      val person = referralHelper.createPerson()
+      val referral = referralHelper.createDraftReferral(person = person, createdBy = referralUser.id)
+
+      val jsonRecord = NDeliusOffenceAndSentenceDtoFactory()
+        .withEventId(1)
+        .withOffence(CodeDescriptionDto("OFF", "Offence"))
+        .withOffenceSubCategory(CodeDescriptionDto("SUB", "Sub category"))
+        .withOutcome(CodeDescriptionDto("OUT", "Outcome"))
+        .withSentenceEndDate("2026-11-26T09:00Z")
+        .createAsJson()
+
+      stubFor(
+        get(urlEqualTo("/case/$CRN/offence-and-sentence"))
+          .willReturn(
+            aResponse()
+              .withStatus(200)
+              .withHeader("Content-Type", "application/json")
+              .withBody("[$jsonRecord]"),
+          ),
+      )
+
+      // When
+      val result = draftReferralService.getOffenceSentenceDetails(referral.id)
+
+      assertThat(result).isNotNull
+      assertThat(result.offenceSentenceInfo.offence).isEqualTo("Offence")
+      assertThat(result.offenceSentenceInfo.sentenceId).isEqualTo("1")
     }
   }
 

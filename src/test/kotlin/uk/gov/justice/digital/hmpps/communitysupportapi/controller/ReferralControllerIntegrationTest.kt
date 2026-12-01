@@ -37,6 +37,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.entity.AppointmentDelive
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.AppointmentType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralEventType
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralUser
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralWithdrawalDetails
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.AppointmentTestSupport
@@ -51,6 +52,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentRe
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentStatusHistoryRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.CommunityServiceProviderRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralOffenceSentenceRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralUserRepository
@@ -75,6 +77,9 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 class ReferralControllerIntegrationTest : IntegrationTestBase() {
+
+  @Autowired
+  private lateinit var referralOffenceSentenceRepository: ReferralOffenceSentenceRepository
 
   @Autowired
   private lateinit var referralRepository: ReferralRepository
@@ -373,6 +378,16 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
         createdBy = testUser.id,
       )
       referralHelper.createProviderAssignment(savedReferral, communityServiceProvider)
+      referralOffenceSentenceRepository.save(
+        ReferralOffenceSentence(
+          id = UUID.randomUUID(),
+          referralId = savedReferral.id,
+          personId = person.id,
+          sentenceEventId = 42,
+          createdAt = OffsetDateTime.now(),
+          createdBy = testUser.id,
+        ),
+      )
 
       webTestClient.post()
         .uri("/${savedReferral.id}/submit-a-referral")

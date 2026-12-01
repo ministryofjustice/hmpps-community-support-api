@@ -2,10 +2,12 @@ package uk.gov.justice.digital.hmpps.communitysupportapi.dto
 
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.OffenceSentenceDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.PersonFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.util.toFormattedDateOfBirthLong
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.util.UUID
 
 class OffenceSentenceInfoBffResponseDtoTest {
   @Test
@@ -14,7 +16,13 @@ class OffenceSentenceInfoBffResponseDtoTest {
       .withFirstName("Jane")
       .withLastName("Doe")
       .create()
-    val offenceSentenceInfo = OffenceSentenceDto(
+    val offenceSentenceInfo = ReferralOffenceSentence(
+      id = UUID.randomUUID(),
+      referralId = UUID.randomUUID(),
+      personId = person.id,
+      sentenceEventId = 123,
+      createdAt = OffsetDateTime.now(),
+      createdBy = UUID.randomUUID(),
       sentenceEndDate = LocalDate.of(2026, 1, 1),
       expectedReleaseDate = null,
       hasLicenceConditionsOrZones = true,
@@ -27,6 +35,7 @@ class OffenceSentenceInfoBffResponseDtoTest {
     result.lastName shouldBe "Doe"
     result.crn shouldBe "X123456"
     result.dateOfBirth shouldBe person.dateOfBirth.toFormattedDateOfBirthLong()
+    result.offenceSentenceInfo.sentenceId shouldBe "123"
   }
 
   @Test
@@ -35,7 +44,12 @@ class OffenceSentenceInfoBffResponseDtoTest {
       .withFirstName("Jane")
       .withLastName("Doe")
       .create()
-    val offenceSentenceInfo = OffenceSentenceDto(
+    val offenceSentenceInfo = ReferralOffenceSentence(
+      id = UUID.randomUUID(),
+      referralId = UUID.randomUUID(),
+      personId = person.id,
+      createdAt = OffsetDateTime.now(),
+      createdBy = UUID.randomUUID(),
       sentenceEndDate = null,
       expectedReleaseDate = LocalDate.of(2026, 2, 1),
       hasLicenceConditionsOrZones = false,
