@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+tool_dir="$(cd "$(dirname "$0")/../scripts/local-data" && pwd)"
+source "$tool_dir/common.sh"
+
+help() {
+  cat <<'HELP'
+Local test data tooling (Bash + jq)
+
+Usage:
+  ./bin/local-data                                      Interactive menu
+  ./bin/local-data seed offences [CRN]                  Guided offence/sentence setup
+  ./bin/local-data clean offences                       Guided cleanup
+  ./bin/local-data clean offences --all
+  ./bin/local-data clean offences --except CRN,CRN       Keep listed CRNs
+  ./bin/local-data clean offences --only CRN,CRN         Remove listed CRNs
+  ./bin/local-data --help
+
+Omit CRN to be prompted. Cleanup previews deletions and requires confirmation.
+Only generated offence/sentence mappings are affected; existing files stay compatible.
+HELP
+}
+
+if [[ $# == 0 ]]; then
+  echo "Local test data"
+  echo "  1) Seed offences and sentences"
+  echo "  2) Clean offences and sentences"
+  echo "  3) Exit"
+  while true; do
+    read_answer "Choose an action [1-3]: "
+    case "$answer" in
+      1) set -- seed offences; break ;;
+      2) set -- clean offences; break ;;
+      3) exit 0 ;;
+      *) echo "Please enter 1, 2 or 3." ;;
+    esac
+  done
+fi
+
+if [[ $1 == --help || $1 == -h ]]; then
+  [[ $# == 1 ]] || fail "Use ./bin/local-data --help"
+  help
+  exit 0
+fi
+[[ $# -ge 2 ]] || fail "Expected an action and dataset. Use ./bin/local-data --help"
+action=$1
+dataset=$2
+shift 2
+if [[ $# == 1 && ($1 == --help || $1 == -h) ]]; then
+  help
+  exit 0
+fi
+
+case "$action/$dataset" in
+  seed/offences) exec bash "$tool_dir/offences/seed.sh" "$@" ;;
+  clean/offences) exec bash "$tool_dir/offences/clean.sh" "$@" ;;
+  *) fail "Unknown action/dataset: $action $dataset. Use ./bin/local-data --help" ;;
+esac
