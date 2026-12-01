@@ -23,6 +23,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AdditionalSupportNeedsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AreaConfirmationBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CheckDraftReferralDetailsBffResponseDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CodeDescriptionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CommunityServiceProviderBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ContactDetailsDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.NeedsInterpreterBffResponseDto
@@ -66,6 +67,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResp
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.createCommunityManagerDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.createHomeOfficeInterest
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.createPersonDetailsAndCircumstances
+import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.NDeliusOffenceAndSentenceDtoFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.PersonAdditionalDetailsFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.PersonAdditionalSupportNeedsFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.ReferralCriminogenicNeedsFactory
@@ -120,6 +122,68 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
   private lateinit var userMapper: UserMapper
 
   private lateinit var testUser: ReferralUser
+
+  private fun stubOffenceAndSentenceCandidates(crn: String, vararg candidates: String) {
+    stubFor(
+      get(urlEqualTo("/case/$crn/offence-and-sentence"))
+        .willReturn(
+          aResponse()
+            .withStatus(200)
+            .withHeader("Content-Type", "application/json")
+            .withBody(candidates.joinToString(prefix = "[", postfix = "]")),
+        ),
+    )
+  }
+
+  private fun offenceAndSentenceCandidate(
+    eventId: Long,
+    offence: String,
+    offenceSubCategory: String,
+    outcome: String,
+    sentenceEndDate: String,
+  ): String = NDeliusOffenceAndSentenceDtoFactory()
+    .withEventId(eventId)
+    .withOffence(CodeDescriptionDto("OFF-$eventId", offence))
+    .withOffenceSubCategory(CodeDescriptionDto("SUB-$eventId", offenceSubCategory))
+    .withOutcome(CodeDescriptionDto("OUT-$eventId", outcome))
+    .withSentenceEndDate(sentenceEndDate)
+    .createAsJson()
+
+  private fun stubCprPrisonPerson(prisonNumber: String, hasCrns: Boolean = true) {
+    stubFor(
+      get(urlPathEqualTo("/person/prison/$prisonNumber"))
+        .willReturn(
+          aResponse()
+            .withStatus(200)
+            .withHeader("Content-Type", "application/json")
+            .withBody(cprPrisonPersonJson(prisonNumber, hasCrns)),
+        ),
+    )
+  }
+
+  private fun persistSentenceSnapshot(
+    referralId: UUID,
+    personId: UUID,
+    createdBy: UUID,
+    sentenceEventId: Long?,
+    hasLicenceConditionsOrZones: Boolean? = null,
+  ) {
+    referralOffenceSentenceRepository.save(
+      ReferralOffenceSentence(
+        id = UUID.randomUUID(),
+        referralId = referralId,
+        personId = personId,
+        sentenceEventId = sentenceEventId,
+        offence = "Theft",
+        offenceSubCategory = "Shoplifting",
+        outcome = "Community order",
+        sentenceEndDate = LocalDate.of(2026, 3, 1),
+        hasLicenceConditionsOrZones = hasLicenceConditionsOrZones,
+        createdAt = OffsetDateTime.now(),
+        createdBy = createdBy,
+      ),
+    )
+  }
 
   @Nested
   @DisplayName("GET /bff/draft-referral/check-draft-referral-details/{referralId}")
@@ -199,6 +263,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
         .create()
       personRepository.save(person)
       val referral = referralHelper.createDraftReferral(person, createdBy = testUser.id)
+      persistSentenceSnapshot(referral.id, person.id, testUser.id, sentenceEventId = 5101L)
       stubNDeliusPersonalDetails()
 
       val supportNeeds = PersonAdditionalSupportNeedsFactory()
@@ -316,6 +381,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       )
       val person = referralHelper.createPerson(identifier = PRISONER_NUMBER)
       val referral = referralHelper.createDraftReferral(person, createdBy = testUser.id)
+      persistSentenceSnapshot(referral.id, person.id, testUser.id, sentenceEventId = 5102L)
       stubCprPrisonPerson(person.identifier)
       stubNDeliusPersonalDetails()
 
@@ -389,6 +455,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       )
       val person = referralHelper.createPerson(identifier = PRISONER_NUMBER)
       val referral = referralHelper.createDraftReferral(person, createdBy = testUser.id)
+      persistSentenceSnapshot(referral.id, person.id, testUser.id, sentenceEventId = null)
 
       stubFor(
         get(urlEqualTo("/person/prison/$PRISONER_NUMBER"))
@@ -1478,15 +1545,12 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       )
       savedReferral.hasAdditionalInformationForTheDeliveryPartner = false
       referralRepository.save(savedReferral)
-      referralOffenceSentenceRepository.save(
-        ReferralOffenceSentence(
-          id = UUID.randomUUID(),
-          referralId = savedReferral.id,
-          personId = person.id,
-          hasLicenceConditionsOrZones = false,
-          createdAt = OffsetDateTime.now(),
-          createdBy = testUser.id,
-        ),
+      persistSentenceSnapshot(
+        savedReferral.id,
+        person.id,
+        testUser.id,
+        sentenceEventId = 5103L,
+        hasLicenceConditionsOrZones = false,
       )
 
       referralHelper.stubCommunityManagerForReferral(person, communityManager = null)
@@ -1899,6 +1963,10 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
     fun `should return 200 with offence and sentence info for a known referral`() {
       val person = referralHelper.createPerson(identifier = CRN)
       val referral = referralHelper.createReferral(person, submittedBy = testUser)
+      stubOffenceAndSentenceCandidates(
+        CRN,
+        offenceAndSentenceCandidate(101, "Theft", "Shoplifting", "Community order", "2026-03-01T00:00:00Z"),
+      )
 
       webTestClient.get()
         .uri("/bff/draft-referral/${referral.id}/offence-sentence")
@@ -1915,7 +1983,8 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
           body.offenceSentenceInfo.offence shouldBe "Theft"
           body.offenceSentenceInfo.offenceSubCategory shouldBe "Shoplifting"
           body.offenceSentenceInfo.outcome shouldBe "Community order"
-          body.offenceSentenceInfo.sentenceEndDate shouldNotBe null
+          body.offenceSentenceInfo.sentenceId shouldBe "101"
+          body.offenceSentenceInfo.sentenceEndDate shouldBe LocalDate.of(2026, 3, 1)
           body.offenceSentenceInfo.expectedReleaseDate shouldBe null
           body.offenceSentenceInfo.hasLicenceConditionsOrZones shouldBe null
           body.offenceSentenceInfo.licenceConditionsOrZonesDetails shouldBe null
@@ -1928,6 +1997,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
 
       val person = referralHelper.createPerson(identifier = "A1234BC")
       val referral = referralHelper.createReferral(person, submittedBy = testUser)
+      stubCprPrisonPerson(person.identifier, hasCrns = false)
 
       webTestClient.get()
         .uri("/bff/draft-referral/${referral.id}/offence-sentence")
@@ -1937,9 +2007,13 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `should omit expectedReleaseDate when placeholder chooses sentenceEndDate`() {
+    fun `should return the single nDelius sentence without persisting it on get`() {
       val person = referralHelper.createPerson(identifier = CRN)
       val referral = referralHelper.createReferral(person, submittedBy = testUser)
+      stubOffenceAndSentenceCandidates(
+        CRN,
+        offenceAndSentenceCandidate(102, "Burglary", "Domestic burglary", "Suspended sentence", "2025-11-30T00:00:00Z"),
+      )
 
       webTestClient.get()
         .uri("/bff/draft-referral/${referral.id}/offence-sentence")
@@ -1947,24 +2021,33 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
         .exchange()
         .expectStatus().isOk
         .expectBody()
-        .jsonPath("$.offenceSentenceInfo.sentenceEndDate").exists()
+        .jsonPath("$.offenceSentenceInfo.sentenceId").isEqualTo("102")
+        .jsonPath("$.offenceSentenceInfo.offence").isEqualTo("Burglary")
+        .jsonPath("$.offenceSentenceInfo.sentenceEndDate").isEqualTo("2025-11-30")
         .jsonPath("$.offenceSentenceInfo.expectedReleaseDate").doesNotExist()
+
+      referralOffenceSentenceRepository.findByReferralId(referral.id) shouldBe null
     }
 
     @Test
-    fun `should return placeholder offence and sentence info and stored licence details when previously upserted`() {
+    fun `should return the selected nDelius sentence and stored licence details`() {
       whenever(userMapper.fromToken(any<HmppsAuthenticationHolder>())).thenReturn(testUser)
 
       val person = referralHelper.createPerson(identifier = CRN)
       val communityServiceProvider = referralHelper.getCommunityServiceProvider()
       val referral = referralHelper.createDraftReferral(person = person, createdBy = testUser.id)
       referralHelper.createProviderAssignment(referral, communityServiceProvider)
+      stubOffenceAndSentenceCandidates(
+        CRN,
+        offenceAndSentenceCandidate(103, "Assault", "Common assault", "18 month community order", "2026-03-01T00:00:00Z"),
+      )
 
       val request = UpdateOffenceSentenceRequest(
-        offence = "Assault",
-        offenceSubCategory = "Common assault",
-        outcome = "18 month community order",
-        sentenceEndDate = LocalDate.of(2026, 3, 1),
+        sentenceId = "103",
+        offence = "Request-only offence",
+        offenceSubCategory = "Request-only category",
+        outcome = "Request-only outcome",
+        sentenceEndDate = LocalDate.of(2030, 1, 1),
         hasLicenceConditionsOrZones = true,
         licenceConditionsOrZonesDetails = "No contact with victim",
       )
@@ -1986,14 +2069,22 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
           val body = response.responseBody!!
           body.crn shouldBe CRN
           body.dateOfBirth shouldBe person.dateOfBirth.toFormattedDateOfBirthLong()
-          body.offenceSentenceInfo.offence shouldBe "Theft"
-          body.offenceSentenceInfo.offenceSubCategory shouldBe "Shoplifting"
-          body.offenceSentenceInfo.outcome shouldBe "Community order"
-          body.offenceSentenceInfo.sentenceEndDate shouldNotBe null
+          body.offenceSentenceInfo.sentenceId shouldBe "103"
+          body.offenceSentenceInfo.offence shouldBe "Assault"
+          body.offenceSentenceInfo.offenceSubCategory shouldBe "Common assault"
+          body.offenceSentenceInfo.outcome shouldBe "18 month community order"
+          body.offenceSentenceInfo.sentenceEndDate shouldBe LocalDate.of(2026, 3, 1)
           body.offenceSentenceInfo.expectedReleaseDate shouldBe null
           body.offenceSentenceInfo.hasLicenceConditionsOrZones shouldBe true
           body.offenceSentenceInfo.licenceConditionsOrZonesDetails shouldBe "No contact with victim"
         }
+
+      val persisted = referralOffenceSentenceRepository.findByReferralId(referral.id)!!
+      persisted.sentenceEventId shouldBe 103L
+      persisted.offence shouldBe "Assault"
+      persisted.offenceSubCategory shouldBe "Common assault"
+      persisted.outcome shouldBe "18 month community order"
+      persisted.sentenceEndDate shouldBe LocalDate.of(2026, 3, 1)
     }
   }
 
@@ -2029,9 +2120,17 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       val communityServiceProvider = referralHelper.getCommunityServiceProvider()
       val referral = referralHelper.createDraftReferral(person = person, createdBy = testUser.id)
       referralHelper.createProviderAssignment(referral, communityServiceProvider)
+      stubCprPrisonPerson(person.identifier)
+      stubOffenceAndSentenceCandidates(
+        "A123456",
+        offenceAndSentenceCandidate(201, "Robbery", "Street robbery", "Community order", "2026-01-01T00:00:00Z"),
+      )
 
       val request = UpdateOffenceSentenceRequest(
-        offence = "Robbery",
+        sentenceId = "201",
+        offence = "Request-only offence",
+        offenceSubCategory = "Request-only category",
+        outcome = "Request-only outcome",
         hasLicenceConditionsOrZones = false,
       )
 
@@ -2044,8 +2143,11 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
         .expectBody<OffenceSentenceInfoBffResponseDto>()
         .consumeWith { response ->
           val body = response.responseBody!!
-          body.crn shouldBe ""
+          body.crn shouldBe "A123456"
+          body.offenceSentenceInfo.sentenceId shouldBe "201"
           body.offenceSentenceInfo.offence shouldBe "Robbery"
+          body.offenceSentenceInfo.offenceSubCategory shouldBe "Street robbery"
+          body.offenceSentenceInfo.outcome shouldBe "Community order"
         }
     }
 
@@ -2059,9 +2161,36 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       referralHelper.createProviderAssignment(referral, communityServiceProvider)
 
       val request = UpdateOffenceSentenceRequest(
+        sentenceId = "203",
         offence = "Robbery",
         hasLicenceConditionsOrZones = true,
         licenceConditionsOrZonesDetails = null,
+      )
+
+      webTestClient.patch()
+        .uri("/draft-referral/${referral.id}/offence-sentence")
+        .headers(setAuthorisation())
+        .bodyValue(request)
+        .exchange()
+        .expectStatus().isBadRequest
+
+      referralOffenceSentenceRepository.findByReferralId(referral.id) shouldBe null
+    }
+
+    @Test
+    fun `should reject an update without a selected sentence`() {
+      whenever(userMapper.fromToken(any<HmppsAuthenticationHolder>())).thenReturn(testUser)
+
+      val person = referralHelper.createPerson(identifier = CRN)
+      val communityServiceProvider = referralHelper.getCommunityServiceProvider()
+      val referral = referralHelper.createDraftReferral(person = person, createdBy = testUser.id)
+      referralHelper.createProviderAssignment(referral, communityServiceProvider)
+
+      val request = UpdateOffenceSentenceRequest(
+        offence = "Request-only offence",
+        offenceSubCategory = "Request-only category",
+        outcome = "Request-only outcome",
+        hasLicenceConditionsOrZones = false,
       )
 
       webTestClient.patch()
@@ -2084,13 +2213,18 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       referralHelper.createProviderAssignment(referral, communityServiceProvider)
 
       val request = UpdateOffenceSentenceRequest(
-        offence = "Robbery",
-        offenceSubCategory = "Street robbery",
-        outcome = "12 month community order",
-        sentenceEndDate = LocalDate.of(2026, 1, 1),
+        sentenceId = "202",
+        offence = "Request-only offence",
+        offenceSubCategory = "Request-only category",
+        outcome = "Request-only outcome",
+        sentenceEndDate = LocalDate.of(2030, 1, 1),
         expectedReleaseDate = LocalDate.of(2026, 2, 1),
         hasLicenceConditionsOrZones = true,
         licenceConditionsOrZonesDetails = "Cannot enter City Centre exclusion area",
+      )
+      stubOffenceAndSentenceCandidates(
+        "X123456",
+        offenceAndSentenceCandidate(202, "Theft", "Shoplifting", "Community order", "2025-12-15T00:00:00Z"),
       )
 
       webTestClient.patch()
@@ -2104,26 +2238,28 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
           val body = response.responseBody!!
           body.firstName shouldBe person.firstName
           body.lastName shouldBe person.lastName
-          body.offenceSentenceInfo.offence shouldBe "Robbery"
-          body.offenceSentenceInfo.offenceSubCategory shouldBe "Street robbery"
-          body.offenceSentenceInfo.outcome shouldBe "12 month community order"
-          body.offenceSentenceInfo.sentenceEndDate shouldBe null
-          body.offenceSentenceInfo.expectedReleaseDate shouldBe LocalDate.of(2026, 2, 1)
+          body.offenceSentenceInfo.sentenceId shouldBe "202"
+          body.offenceSentenceInfo.offence shouldBe "Theft"
+          body.offenceSentenceInfo.offenceSubCategory shouldBe "Shoplifting"
+          body.offenceSentenceInfo.outcome shouldBe "Community order"
+          body.offenceSentenceInfo.sentenceEndDate shouldBe LocalDate.of(2025, 12, 15)
+          body.offenceSentenceInfo.expectedReleaseDate shouldBe null
           body.offenceSentenceInfo.hasLicenceConditionsOrZones shouldBe true
           body.offenceSentenceInfo.licenceConditionsOrZonesDetails shouldBe "Cannot enter City Centre exclusion area"
         }
 
       val persistedRecord = referralOffenceSentenceRepository.findByReferralId(referral.id)
       persistedRecord shouldNotBe null
-      persistedRecord!!.offence shouldBe "Robbery"
-      persistedRecord.offenceSubCategory shouldBe "Street robbery"
-      persistedRecord.outcome shouldBe "12 month community order"
-      persistedRecord.sentenceEndDate shouldBe null
-      persistedRecord.expectedReleaseDate shouldBe LocalDate.of(2026, 2, 1)
+      persistedRecord!!.sentenceEventId shouldBe 202L
+      persistedRecord.offence shouldBe "Theft"
+      persistedRecord.offenceSubCategory shouldBe "Shoplifting"
+      persistedRecord.outcome shouldBe "Community order"
+      persistedRecord.sentenceEndDate shouldBe LocalDate.of(2025, 12, 15)
+      persistedRecord.expectedReleaseDate shouldBe null
       persistedRecord.hasLicenceConditionsOrZones shouldBe true
       persistedRecord.licenceConditionsOrZonesDetails shouldBe "Cannot enter City Centre exclusion area"
       persistedRecord.createdBy shouldBe testUser.id
-      persistedRecord.updatedBy shouldBe null
+      persistedRecord.updatedBy shouldBe testUser.id
     }
 
     @Test
@@ -2136,10 +2272,16 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       referralHelper.createProviderAssignment(referral, communityServiceProvider)
 
       val firstRequest = UpdateOffenceSentenceRequest(
-        offence = "Robbery",
-        outcome = "Community order",
+        sentenceId = "301",
+        offence = "Request-only offence",
+        outcome = "Request-only outcome",
         hasLicenceConditionsOrZones = true,
         licenceConditionsOrZonesDetails = "Initial exclusion zone",
+      )
+      stubOffenceAndSentenceCandidates(
+        CRN,
+        offenceAndSentenceCandidate(301, "Robbery", "Street robbery", "Community order", "2026-01-01T00:00:00Z"),
+        offenceAndSentenceCandidate(302, "Fraud", "Benefit fraud", "Suspended sentence", "2025-08-01T00:00:00Z"),
       )
 
       webTestClient.patch()
@@ -2155,9 +2297,10 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       val existingRecordId = initialRecord!!.id
 
       val secondRequest = UpdateOffenceSentenceRequest(
-        offence = "Fraud",
-        offenceSubCategory = "Benefit fraud",
-        outcome = "Suspended sentence",
+        sentenceId = "302",
+        offence = "Request-only replacement",
+        offenceSubCategory = "Request-only category",
+        outcome = "Request-only outcome",
         hasLicenceConditionsOrZones = false,
         licenceConditionsOrZonesDetails = "Should be removed",
       )
@@ -2178,6 +2321,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       val updatedRecord = referralOffenceSentenceRepository.findByReferralId(referral.id)
       updatedRecord shouldNotBe null
       updatedRecord!!.id shouldBe existingRecordId
+      updatedRecord.sentenceEventId shouldBe 302L
       updatedRecord.offence shouldBe "Fraud"
       updatedRecord.offenceSubCategory shouldBe "Benefit fraud"
       updatedRecord.outcome shouldBe "Suspended sentence"
@@ -2188,7 +2332,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `should prefer expected release date over sentence end date when both are provided`() {
+    fun `should persist the selected sentence dates rather than dates in the request`() {
       whenever(userMapper.fromToken(any<HmppsAuthenticationHolder>())).thenReturn(testUser)
 
       val person = referralHelper.createPerson(identifier = "X123456")
@@ -2197,13 +2341,18 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       referralHelper.createProviderAssignment(referral, communityServiceProvider)
 
       val request = UpdateOffenceSentenceRequest(
-        offence = "Robbery",
-        offenceSubCategory = "Street robbery",
-        outcome = "12 month community order",
-        sentenceEndDate = LocalDate.of(2026, 1, 1),
-        expectedReleaseDate = LocalDate.of(2026, 2, 1),
+        sentenceId = "401",
+        offence = "Request-only offence",
+        offenceSubCategory = "Request-only category",
+        outcome = "Request-only outcome",
+        sentenceEndDate = LocalDate.of(2030, 1, 1),
+        expectedReleaseDate = LocalDate.of(2030, 2, 1),
         hasLicenceConditionsOrZones = true,
         licenceConditionsOrZonesDetails = "Cannot enter City Centre exclusion area",
+      )
+      stubOffenceAndSentenceCandidates(
+        "X123456",
+        offenceAndSentenceCandidate(401, "Robbery", "Street robbery", "12 month community order", "2026-01-01T00:00:00Z"),
       )
 
       webTestClient.patch()
@@ -2215,14 +2364,17 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
         .expectBody<OffenceSentenceInfoBffResponseDto>()
         .consumeWith { response ->
           val body = response.responseBody!!
-          body.offenceSentenceInfo.sentenceEndDate shouldBe null
-          body.offenceSentenceInfo.expectedReleaseDate shouldBe LocalDate.of(2026, 2, 1)
+          body.offenceSentenceInfo.sentenceId shouldBe "401"
+          body.offenceSentenceInfo.offence shouldBe "Robbery"
+          body.offenceSentenceInfo.sentenceEndDate shouldBe LocalDate.of(2026, 1, 1)
+          body.offenceSentenceInfo.expectedReleaseDate shouldBe null
         }
 
       val persistedRecord = referralOffenceSentenceRepository.findByReferralId(referral.id)
       persistedRecord shouldNotBe null
-      persistedRecord!!.sentenceEndDate shouldBe null
-      persistedRecord.expectedReleaseDate shouldBe LocalDate.of(2026, 2, 1)
+      persistedRecord!!.sentenceEventId shouldBe 401L
+      persistedRecord.sentenceEndDate shouldBe LocalDate.of(2026, 1, 1)
+      persistedRecord.expectedReleaseDate shouldBe null
     }
   }
 }
