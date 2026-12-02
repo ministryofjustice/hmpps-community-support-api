@@ -381,7 +381,7 @@ class ReferralControllerIntegrationTest : IntegrationTestBase() {
       referralOffenceSentenceRepository.save(
         ReferralOffenceSentence(
           id = UUID.randomUUID(),
-          referralId = savedReferral.id,
+          referral = savedReferral,
           personId = person.id,
           sentenceEventId = 42,
           createdAt = OffsetDateTime.now(),

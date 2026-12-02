@@ -345,7 +345,7 @@ class DraftReferralService(
     }
     val preview = ReferralOffenceSentence(
       id = UUID.randomUUID(),
-      referralId = referralId,
+      referral = referral,
       personId = person.id,
       expectedReleaseDate = saved?.expectedReleaseDate,
       hasLicenceConditionsOrZones = saved?.hasLicenceConditionsOrZones,
@@ -353,7 +353,7 @@ class DraftReferralService(
       createdAt = OffsetDateTime.now(),
       createdBy = referral.createdBy,
     )
-    applyCandidate(preview, candidates.single())
+    selectCandidateSentence(preview, candidates.single())
     return OffenceSentenceInfoBffResponseDto.from(person, crn, preview)
   }
 
@@ -384,12 +384,12 @@ class DraftReferralService(
       ?: throw ValidationException("Selected sentence is no longer available")
     val record = existing ?: ReferralOffenceSentence(
       id = UUID.randomUUID(),
-      referralId = referralId,
+      referral = referral,
       personId = person.id,
       createdAt = OffsetDateTime.now(),
       createdBy = userId,
     )
-    applyCandidate(record, candidate)
+    selectCandidateSentence(record, candidate)
     record.updatedAt = OffsetDateTime.now()
     record.updatedBy = userId
     return OffenceSentenceInfoBffResponseDto.from(person, crn, referralOffenceSentenceRepository.save(record))
@@ -609,7 +609,7 @@ class DraftReferralService(
     return ProbationPractitionerDetailsBffResponseDto.empty()
   }
 
-  private fun applyCandidate(record: ReferralOffenceSentence, candidate: NDeliusOffenceAndSentenceDto) {
+  private fun selectCandidateSentence(record: ReferralOffenceSentence, candidate: NDeliusOffenceAndSentenceDto) {
     record.sentenceEventId = candidate.eventId
     record.offence = candidate.offence.description
     record.offenceSubCategory = candidate.offenceSubCategory.description

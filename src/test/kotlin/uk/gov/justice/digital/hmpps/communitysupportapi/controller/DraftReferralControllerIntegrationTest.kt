@@ -35,6 +35,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.TaskListStatusItem
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.TaskListStatusResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ProbationPractitionerDetails
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Referral
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralCriminogenicNeeds
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralProviderAssignment
@@ -162,7 +163,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
   }
 
   private fun persistSentenceSnapshot(
-    referralId: UUID,
+    referral: Referral,
     personId: UUID,
     createdBy: UUID,
     sentenceEventId: Long?,
@@ -171,7 +172,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
     referralOffenceSentenceRepository.save(
       ReferralOffenceSentence(
         id = UUID.randomUUID(),
-        referralId = referralId,
+        referral = referral,
         personId = personId,
         sentenceEventId = sentenceEventId,
         offence = "Theft",
@@ -263,7 +264,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
         .create()
       personRepository.save(person)
       val referral = referralHelper.createDraftReferral(person, createdBy = testUser.id)
-      persistSentenceSnapshot(referral.id, person.id, testUser.id, sentenceEventId = 5101L)
+      persistSentenceSnapshot(referral, person.id, testUser.id, sentenceEventId = 5101L)
       stubNDeliusPersonalDetails()
 
       val supportNeeds = PersonAdditionalSupportNeedsFactory()
@@ -381,7 +382,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       )
       val person = referralHelper.createPerson(identifier = PRISONER_NUMBER)
       val referral = referralHelper.createDraftReferral(person, createdBy = testUser.id)
-      persistSentenceSnapshot(referral.id, person.id, testUser.id, sentenceEventId = 5102L)
+      persistSentenceSnapshot(referral, person.id, testUser.id, sentenceEventId = 5102L)
       stubCprPrisonPerson(person.identifier)
       stubNDeliusPersonalDetails()
 
@@ -455,7 +456,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       )
       val person = referralHelper.createPerson(identifier = PRISONER_NUMBER)
       val referral = referralHelper.createDraftReferral(person, createdBy = testUser.id)
-      persistSentenceSnapshot(referral.id, person.id, testUser.id, sentenceEventId = null)
+      persistSentenceSnapshot(referral, person.id, testUser.id, sentenceEventId = null)
 
       stubFor(
         get(urlEqualTo("/person/prison/$PRISONER_NUMBER"))
@@ -1546,7 +1547,7 @@ class DraftReferralControllerIntegrationTest : IntegrationTestBase() {
       savedReferral.hasAdditionalInformationForTheDeliveryPartner = false
       referralRepository.save(savedReferral)
       persistSentenceSnapshot(
-        savedReferral.id,
+        savedReferral,
         person.id,
         testUser.id,
         sentenceEventId = 5103L,

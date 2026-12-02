@@ -298,7 +298,7 @@ class TaskListStatusResponseDtoTest {
         null,
         null,
         null,
-        offenceSentence = buildOffenceSentence(hasLicenceConditionsOrZones = true),
+        offenceSentence = buildOffenceSentence(),
       )
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.notStarted()
@@ -318,7 +318,7 @@ class TaskListStatusResponseDtoTest {
         null,
         null,
         null,
-        offenceSentence = buildOffenceSentence(hasLicenceConditionsOrZones = true),
+        offenceSentence = buildOffenceSentence(),
       )
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.completed()
@@ -483,6 +483,7 @@ class TaskListStatusResponseDtoTest {
     targetServiceCompletionDateReason: String? = null,
     serviceDays: Int? = null,
     hasAdditionalInformationForTheDeliveryPartner: Boolean? = null,
+    offenceSentence: ReferralOffenceSentence = buildOffenceSentence(),
   ) = Referral(
     id = referral.id,
     personId = referral.personId,
@@ -492,19 +493,21 @@ class TaskListStatusResponseDtoTest {
     updatedAt = referral.updatedAt,
     urgency = referral.urgency,
     createdBy = referral.createdBy,
+    offenceSentence = offenceSentence,
     targetServiceCompletionDate = targetServiceCompletionDate,
     targetServiceCompletionDateReason = targetServiceCompletionDateReason,
     serviceDays = serviceDays,
     hasAdditionalInformationForTheDeliveryPartner = hasAdditionalInformationForTheDeliveryPartner,
   )
 
-  private fun buildOffenceSentence(hasLicenceConditionsOrZones: Boolean?) = ReferralOffenceSentence(
+  private fun buildOffenceSentence(hasLicenceConditionsOrZones: Boolean? = true) = ReferralOffenceSentence(
     id = UUID.randomUUID(),
-    referralId = referralId,
+    referral = referral,
     personId = personId,
     hasLicenceConditionsOrZones = hasLicenceConditionsOrZones,
     createdAt = OffsetDateTime.now(),
     createdBy = userId,
+    sentenceEventId = 1,
   )
 
   private fun buildRiskInfo() = RiskInformation(
