@@ -1232,6 +1232,29 @@
         ],
         "type": "object"
       },
+      "CaseNoteBffResponseDto": {
+        "properties": {
+          "backLink": {
+            "$ref": "#/components/schemas/GovukFrontendBackLink"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "pageTitle": {
+            "type": "string"
+          },
+          "summaryList": {
+            "$ref": "#/components/schemas/GovukFrontendSummaryList"
+          }
+        },
+        "required": [
+          "backLink",
+          "heading",
+          "pageTitle",
+          "summaryList"
+        ],
+        "type": "object"
+      },
       "CaseWorkerDto": {
         "properties": {
           "emailAddress": {
@@ -2670,6 +2693,67 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "GovukFrontendBackLink": {
+        "properties": {
+          "href": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "href",
+          "text"
+        ],
+        "type": "object"
+      },
+      "GovukFrontendSummaryList": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/GovukFrontendSummaryListRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "GovukFrontendSummaryListContent": {
+        "properties": {
+          "html": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "GovukFrontendSummaryListRow": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/GovukFrontendSummaryListContent"
+          },
+          "value": {
+            "$ref": "#/components/schemas/GovukFrontendSummaryListContent"
+          }
+        },
+        "required": [
+          "key",
+          "value"
         ],
         "type": "object"
       },
@@ -7135,6 +7219,70 @@
         "summary": "Get the session delivery details with questions and saved answers for an action plan",
         "tags": [
           "action-plan-controller"
+        ]
+      }
+    },
+    "/bff/referral/{referralReference}/case-note/{caseNoteId}": {
+      "get": {
+        "operationId": "getCaseNote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "referralReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "caseNoteId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseNoteBffResponseDto"
+                }
+              }
+            },
+            "description": "Case note details retrieved successfully"
+          },
+          "400": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Invalid referral or case note identifier"
+          },
+          "401": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Required role missing"
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Referral, case note or author not found"
+          }
+        },
+        "summary": "Get a case note detail page",
+        "tags": [
+          "case-note-controller"
         ]
       }
     },
