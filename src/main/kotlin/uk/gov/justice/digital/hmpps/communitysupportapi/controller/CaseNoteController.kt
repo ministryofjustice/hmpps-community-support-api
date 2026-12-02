@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CaseNoteBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferenceDataReferralPathwaysDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralNotesBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SubmitCaseNoteRequest
@@ -24,6 +25,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SubmitNonContactSess
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SuccessMessageResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.service.CaseNoteService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
+import java.util.UUID
 
 @RestController
 @PreAuthorize("hasAnyRole('ROLE_IPB_FRONTEND_RW')")
@@ -34,6 +36,34 @@ class CaseNoteController(
 ) {
   companion object {
     private val logger = LoggerFactory.getLogger(this::class.java)
+  }
+
+  @Operation(summary = "Get a case note detail page")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Case note details retrieved successfully",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = CaseNoteBffResponseDto::class),
+          ),
+        ],
+      ),
+      ApiResponse(responseCode = "400", description = "Invalid referral or case note identifier", content = [Content(mediaType = "application/json")]),
+      ApiResponse(responseCode = "401", description = "Authentication required", content = [Content(mediaType = "application/json")]),
+      ApiResponse(responseCode = "403", description = "Required role missing", content = [Content(mediaType = "application/json")]),
+      ApiResponse(responseCode = "404", description = "Referral, case note or author not found", content = [Content(mediaType = "application/json")]),
+    ],
+  )
+  @GetMapping("/bff/referral/{referralReference}/case-note/{caseNoteId}")
+  fun getCaseNote(
+    @PathVariable referralReference: String,
+    @PathVariable caseNoteId: UUID,
+  ): ResponseEntity<CaseNoteBffResponseDto> {
+    logger.info("Fetching case note {} for referral {}", caseNoteId, referralReference)
+    return ResponseEntity.ok(caseNoteService.getCaseNote(referralReference, caseNoteId))
   }
 
   @Operation(summary = "Submit a case note")

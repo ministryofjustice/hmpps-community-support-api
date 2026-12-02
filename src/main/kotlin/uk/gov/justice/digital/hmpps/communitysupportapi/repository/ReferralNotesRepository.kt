@@ -16,6 +16,8 @@ interface ReferralNoteOrNonContactSessionRow {
 }
 
 interface ReferralNotesRepository : JpaRepository<ReferralNote, UUID> {
+  fun findByIdAndReferralIdAndDeletedAtIsNull(id: UUID, referralId: UUID): ReferralNote?
+
   fun findAllByReferralIdAndDeletedAtIsNullOrderByCreatedAtDesc(referralID: UUID): List<ReferralNote>
 
   @Query(
