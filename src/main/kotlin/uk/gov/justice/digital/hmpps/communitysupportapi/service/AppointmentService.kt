@@ -17,6 +17,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffD
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
@@ -25,7 +26,6 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralAppointmentS
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralAppointmentsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralAppointmentsPersonDetailsDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralNameDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SessionMethod
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SessionMethodRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SessionMethodType
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.toDeliveryMethod
@@ -435,17 +435,21 @@ class AppointmentService(
     .firstName
 
   /**
-   * Returns the session method of the most recently created ICS appointment for a referral.
+   * Returns the appointment type and session method of the most recently created ICS appointment for a referral.
    */
   @Transactional(readOnly = true)
-  fun getIcsFeedbackSessionMethod(caseReference: String): SessionMethod {
+  fun getIcsFeedbackAppointmentSummary(caseReference: String): IcsFeedbackDidSessionTakePlaceBffDto {
     val referral = referralLookupService.findByCaseIdentifier(caseReference)
     val appointment = getLatestCreatedIcsAppointmentHistory(referral)
-    return AppointmentIcsResponse.from(
+    val response = AppointmentIcsResponse.from(
       appointment,
       getLatestAppointmentStatus(appointment.appointment.id),
       getReferralName(appointment.appointment),
-    ).sessionMethod
+    )
+    return IcsFeedbackDidSessionTakePlaceBffDto(
+      appointmentType = response.appointmentType,
+      sessionMethod = response.sessionMethod,
+    )
   }
 
   /**

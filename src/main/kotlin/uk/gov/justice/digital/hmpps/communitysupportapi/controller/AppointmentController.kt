@@ -356,12 +356,12 @@ class AppointmentController(
     )
   }
 
-  @Operation(summary = "Get session method for the ICS feedback did-session-take-place page")
+  @Operation(summary = "Get appointment type and session method for the ICS feedback did-session-take-place page")
   @ApiResponses(
     value = [
       ApiResponse(
         responseCode = "200",
-        description = "Session method found",
+        description = "Appointment type and session method found",
         content = [Content(mediaType = "application/json", schema = Schema(implementation = IcsFeedbackDidSessionTakePlaceBffDto::class))],
       ),
       ApiResponse(responseCode = "404", description = "Referral or ICS appointment not found", content = [Content(mediaType = "application/json")]),
@@ -372,7 +372,7 @@ class AppointmentController(
     @PathVariable caseReference: String,
   ): ResponseEntity<IcsFeedbackDidSessionTakePlaceBffDto> {
     log.info("GET /bff/ics-feedback/{}/did-session-take-place", caseReference)
-    return ResponseEntity.ok(IcsFeedbackDidSessionTakePlaceBffDto(appointmentService.getIcsFeedbackSessionMethod(caseReference)))
+    return ResponseEntity.ok(appointmentService.getIcsFeedbackAppointmentSummary(caseReference))
   }
 
   @Operation(summary = "Get referral first name, appointment date and time for the ICS feedback attendance page")
