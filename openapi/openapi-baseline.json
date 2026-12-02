@@ -2762,11 +2762,22 @@
       },
       "IcsFeedbackDidSessionTakePlaceBffDto": {
         "properties": {
+          "appointmentType": {
+            "enum": [
+              "ICS",
+              "CONTACT_SESSION",
+              "POST_RELEASE_SESSION",
+              "PRE_RELEASE_SESSION",
+              "HANDOVER_SESSION"
+            ],
+            "type": "string"
+          },
           "sessionMethod": {
             "$ref": "#/components/schemas/SessionMethod"
           }
         },
         "required": [
+          "appointmentType",
           "sessionMethod"
         ],
         "type": "object"
@@ -5644,7 +5655,7 @@
                 }
               }
             },
-            "description": "Session method found"
+            "description": "Appointment type and session method found"
           },
           "404": {
             "content": {
@@ -5653,7 +5664,7 @@
             "description": "Referral or ICS appointment not found"
           }
         },
-        "summary": "Get session method for the ICS feedback did-session-take-place page",
+        "summary": "Get appointment type and session method for the ICS feedback did-session-take-place page",
         "tags": [
           "appointment-controller"
         ]
