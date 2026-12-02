@@ -443,8 +443,9 @@ class AppointmentService(
     val referralFirstName = personRepository.findById(referral.personId)
       .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }.firstName
     val referralId = referral.id
+
     val personAdditionalSupportNeeds = personAdditionalSupportNeedsRepository.findByReferralId(referralId)
-      ?: throw NotFoundException("Referral support needs not found for referral $referralId")
+      ?: return IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto.empty(referralFirstName)
 
     val referralSupportNeeds: Map<String, String> = buildMap {
       personAdditionalSupportNeeds.physicalHealthDetails?.let { put("physicalHealth", it) }
