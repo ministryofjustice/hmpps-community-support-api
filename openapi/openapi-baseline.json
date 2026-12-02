@@ -3172,10 +3172,12 @@
         ],
         "type": "object"
       },
-      "PageResponse": {
+      "PageResponseReferralNoteOrNonContactSessionDto": {
         "properties": {
           "content": {
-            "items": {},
+            "items": {
+              "$ref": "#/components/schemas/ReferralNoteOrNonContactSessionDto"
+            },
             "type": "array"
           },
           "page": {
@@ -4261,6 +4263,53 @@
           "personIdentifier",
           "referralDate",
           "referralId"
+        ],
+        "type": "object"
+      },
+      "ReferralNoteOrNonContactSessionDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "detailsTruncated": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "createdBy",
+          "details",
+          "detailsTruncated",
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ReferralNotesBffResponseDto": {
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "notesAndNonContactSessions": {
+            "$ref": "#/components/schemas/PageResponseReferralNoteOrNonContactSessionDto"
+          }
+        },
+        "required": [
+          "fullName",
+          "notesAndNonContactSessions"
         ],
         "type": "object"
       },
@@ -7104,7 +7153,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponse"
+                  "$ref": "#/components/schemas/ReferralNotesBffResponseDto"
                 }
               }
             },
