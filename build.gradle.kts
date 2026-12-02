@@ -2,8 +2,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
   id("uk.gov.justice.hmpps.gradle-spring-boot") version "11.1.2"
-  kotlin("plugin.spring") version "2.4.21"
-  kotlin("plugin.jpa") version "2.4.21"
+  kotlin("plugin.spring") version "2.5.0"
+  kotlin("plugin.jpa") version "2.5.0"
   id("au.com.dius.pact") version "4.7.7"
 }
 
@@ -35,7 +35,7 @@ dependencies {
   // Springdoc 3.2.1 moved to swagger-core 3.0.0 (Jackson 3), while the latest swagger-parser 2.1.49
   // still depends on swagger-core 2.x and Jackson 2. Temporarily pinning Springdoc to 3.2.0
   // to avoid runtime issues with swagger-parser until it is updated to support swagger-core 3.0.0 and Jackson 3.
-  implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")
+  implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1")
   // Swagger UI 5.35.0 bundles DOMPurify patched for CVE-2026-116802 and CVE-2026-116803.
   implementation("org.webjars:swagger-ui:5.36.0")
   implementation("org.springframework.boot:spring-boot-starter-actuator")
@@ -49,7 +49,7 @@ dependencies {
   implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
   implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client")
   implementation("org.springframework.security:spring-security-crypto:7.2.0")
-  implementation("com.nimbusds:oauth2-oidc-sdk:11.39")
+  implementation("com.nimbusds:oauth2-oidc-sdk:11.39.1")
 
   // csv
   implementation("org.apache.commons:commons-csv:1.14.1")
@@ -69,13 +69,13 @@ dependencies {
   testImplementation("org.awaitility:awaitility-kotlin")
   testImplementation("com.ninja-squad:springmockk:5.0.1")
   testImplementation("io.kotest:kotest-assertions-core:6.2.7")
-  testImplementation("io.mockk:mockk:1.14.12")
+  testImplementation("io.mockk:mockk:1.14.13")
   testImplementation("au.com.dius.pact.consumer:junit5:4.7.7")
 
   runtimeOnly("org.flywaydb:flyway-database-postgresql")
   runtimeOnly("org.postgresql:postgresql:42.7.15")
 
-  testImplementation("org.awaitility:awaitility-kotlin:4.3.0")
+  testImplementation("org.awaitility:awaitility-kotlin:4.4.0")
 }
 
 kotlin {
