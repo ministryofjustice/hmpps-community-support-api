@@ -138,7 +138,7 @@ class DraftReferralServiceTest {
     fun `changing selection keeps licence details`() {
       val record = ReferralOffenceSentence(
         id = UUID.randomUUID(),
-        referralId = referralId,
+        referral = referral,
         personId = personId,
         sentenceEventId = 1,
         hasLicenceConditionsOrZones = true,
