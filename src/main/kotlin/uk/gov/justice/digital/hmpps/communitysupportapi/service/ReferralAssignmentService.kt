@@ -15,10 +15,10 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.entity.UserType
 import uk.gov.justice.digital.hmpps.communitysupportapi.mapper.toEntity
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.AssignCaseWorkersResult
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralUserAssignmentRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.util.isEmailAddress
 import uk.gov.justice.hmpps.kotlin.auth.AuthSource
 import java.time.LocalDateTime
 import java.util.UUID
-import java.util.regex.Pattern
 
 @Service
 class ReferralAssignmentService(
@@ -32,7 +32,6 @@ class ReferralAssignmentService(
 ) {
   companion object {
     private const val MAX_CASE_WORKERS = 5
-    private val emailPattern = Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")
     private val log = LoggerFactory.getLogger(this::class.java)
   }
 
@@ -151,7 +150,7 @@ class ReferralAssignmentService(
       trimmedEmailAddress.isBlank() -> {
         EmailValidationResult(emailAddress, "Enter the caseworker's email address")
       }
-      !emailPattern.matcher(trimmedEmailAddress).matches() -> {
+      !trimmedEmailAddress.isEmailAddress() -> {
         EmailValidationResult(emailAddress, "Enter an email address in the correct format, like name@example.com")
       }
       else -> {
