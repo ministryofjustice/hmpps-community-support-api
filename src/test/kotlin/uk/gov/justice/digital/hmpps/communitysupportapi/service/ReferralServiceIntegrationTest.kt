@@ -16,6 +16,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ServiceDaysPageDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ServiceEndDatePageDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.cpr.CprCodeDescriptionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.cpr.CprIdentifiersDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.cpr.CprPersonDto
@@ -23,7 +25,9 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ActionPlan
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ActionPlanEvent
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ActionPlanEventType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ActorType
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Referral
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralEventType
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.AlreadyReportedException
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.ConflictException
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
@@ -33,6 +37,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.integration.PersonTestSu
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.AppointmentStatusHistoryType
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.CreateReferralRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.model.UpdateOffenceSentenceRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.WithdrawReferralRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ActionPlanEventRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ActionPlanRepository
@@ -43,6 +48,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentRe
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentStatusHistoryRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonAdditionalSupportNeedsRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralOffenceSentenceRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralUserRepository
@@ -56,9 +62,13 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.Referra
 import uk.gov.justice.digital.hmpps.communitysupportapi.util.toJson
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.util.UUID
 
 class ReferralServiceIntegrationTest : IntegrationTestBase() {
+
+  @Autowired
+  private lateinit var referralOffenceSentenceRepository: ReferralOffenceSentenceRepository
 
   @Autowired
   private lateinit var referralProviderAssignmentRepository: ReferralProviderAssignmentRepository
@@ -68,6 +78,9 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var referralService: ReferralService
+
+  @Autowired
+  private lateinit var draftReferralService: DraftReferralService
 
   @Autowired
   private lateinit var referralUserRepository: ReferralUserRepository
@@ -383,6 +396,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
     val result = referralService.createReferral(referralUser.id, createReferralRequest)
     val savedReferral = result.referral
+    saveSentence(savedReferral, savedReferral.personId, referralUser.id)
     val provider = referralHelper.getCommunityServiceProvider()
     referralProviderAssignmentRepository.save(ReferralProviderAssignmentFactory.anAssignment(savedReferral, provider))
 
@@ -403,6 +417,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
     assertThat(actionPlanRepository.findByReferralId(savedReferral.id)).isNull()
 
+    saveSentence(savedReferral, savedReferral.personId, referralUser.id)
     val provider = referralHelper.getCommunityServiceProvider()
     referralProviderAssignmentRepository.save(ReferralProviderAssignmentFactory.anAssignment(savedReferral, provider))
 
@@ -426,6 +441,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
     val result = referralService.createReferral(referralUser.id, createReferralRequest)
     val savedReferral = result.referral
+    saveSentence(savedReferral, savedReferral.personId, referralUser.id)
     val communityServiceProvider = referralHelper.getCommunityServiceProvider()
     referralHelper.createProviderAssignment(savedReferral, communityServiceProvider)
     referralService.submitReferral(savedReferral.id, referralUser.id)
@@ -452,6 +468,7 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
     assertThat(actionPlanRepository.findByReferralId(savedReferral.id)).isNotNull()
 
+    saveSentence(savedReferral, savedReferral.personId, referralUser.id)
     val provider = referralHelper.getCommunityServiceProvider()
     referralProviderAssignmentRepository.save(ReferralProviderAssignmentFactory.anAssignment(savedReferral, provider))
 
@@ -459,6 +476,110 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
     assertThat(actionPlanRepository.findByReferralId(savedReferral.id)).isNotNull()
     assertThat(referralRepository.findById(savedReferral.id).get().submittedEvent).isNotNull()
+  }
+
+  @Test
+  fun `submitReferral rejects a draft without a selected sentence`() {
+    val referralUser = referralHelper.ensureReferralUser()
+    val referral = referralService.createReferral(referralUser.id, setUpData()).referral
+
+    assertThrows(ValidationException::class.java) {
+      referralService.submitReferral(referral.id, referralUser.id)
+    }
+    assertThat(referralRepository.findById(referral.id).get().submittedEvent).isNull()
+    assertThat(actionPlanRepository.findByReferralId(referral.id)).isNull()
+  }
+
+  @Test
+  fun `submitted referral sentence cannot be changed through draft endpoints`() {
+    val user = referralHelper.ensureReferralUser()
+    val referral = referralService.createReferral(user.id, setUpData()).referral
+    saveSentence(referral, referral.personId, user.id)
+    referralHelper.createProviderAssignment(referral, referralHelper.getCommunityServiceProvider())
+    referralService.submitReferral(referral.id, user.id)
+
+    assertThrows(ValidationException::class.java) {
+      draftReferralService.selectSentence(referral.id, user.id, "43")
+    }
+    assertThrows(ValidationException::class.java) {
+      draftReferralService.upsertOffenceSentenceDetails(
+        referral.id,
+        user.id,
+        UpdateOffenceSentenceRequest(hasLicenceConditionsOrZones = false),
+      )
+    }
+    assertThat(referralOffenceSentenceRepository.findByReferralId(referral.id)?.sentenceEventId).isEqualTo(42L)
+  }
+
+  private fun saveSentence(referral: Referral, personId: UUID, userId: UUID) {
+    referralOffenceSentenceRepository.save(
+      ReferralOffenceSentence(
+        id = UUID.randomUUID(),
+        referral = referral,
+        personId = personId,
+        sentenceEventId = 42,
+        createdAt = OffsetDateTime.now(),
+        createdBy = userId,
+      ),
+    )
+  }
+
+  @Nested
+  inner class UpdatingReferrals {
+    @Test
+    fun `updateReferralServiceDays should update referral without adding an event`() {
+      // Given
+      val referralUser = referralHelper.ensureReferralUser()
+      val referral = referralHelper.createReferral(submittedBy = referralUser)
+      val eventsBefore = referral.referralEvents
+
+      // When
+      val result = referralService.updateReferralServiceDays(referral.id, ServiceDaysPageDto(42))
+
+      // Then
+      val savedReferral = referralRepository.findById(referral.id).get()
+      assertThat(result.serviceDays).isEqualTo(42)
+      assertThat(savedReferral.serviceDays).isEqualTo(42)
+      assertThat(savedReferral.referralEvents.size).isEqualTo(eventsBefore.size)
+    }
+
+    @Test
+    fun `updateReferralServiceEndDate should update referral without adding an event`() {
+      // Given
+      val referralUser = referralHelper.ensureReferralUser()
+      val referral = referralHelper.createReferral(submittedBy = referralUser)
+      val completionDate = OffsetDateTime.now().plusDays(1)
+
+      val eventsBeforeUpdate = referral.referralEvents
+
+      // When
+      referralService.updateReferralServiceEndDate(
+        referral.id,
+        ServiceEndDatePageDto(
+          targetServiceCompletionDate = completionDate,
+          targetServiceCompletionReason = "Extended due to complexity",
+        ),
+      )
+
+      // Then
+      val updatedReferral = referralRepository.findById(referral.id).get()
+      assertThat(updatedReferral.targetServiceCompletionDate).isEqualTo(completionDate)
+      assertThat(updatedReferral.referralEvents.size).isEqualTo(eventsBeforeUpdate.size)
+    }
+
+    @Test
+    fun `updateReferralServiceEndDate should return not found when referral does not exist`() {
+      assertThrows(NotFoundException::class.java) {
+        referralService.updateReferralServiceEndDate(UUID.randomUUID(), ServiceEndDatePageDto(null, null))
+      }
+    }
+
+    @Test
+    fun `updateReferralServiceDays should return not found when referral does not exist`() {
+      assertThrows(NotFoundException::class.java) {
+        referralService.updateReferralServiceDays(UUID.randomUUID(), ServiceDaysPageDto(null))
+      }
+    }
   }
 
   @Test
@@ -671,8 +792,16 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
     val appointment = appointmentHelper.createAppointment(referral)
 
     appointmentHelper.createAppointmentStatusHistory(appointment, AppointmentStatusHistoryType.SCHEDULED, yesterday)
-    appointmentHelper.createAppointmentStatusHistory(appointment, AppointmentStatusHistoryType.NEEDS_FEEDBACK, appointmentDateTime)
-    appointmentHelper.createAppointmentStatusHistory(appointment, AppointmentStatusHistoryType.COMPLETED, appointmentDateTime.plusDays(1))
+    appointmentHelper.createAppointmentStatusHistory(
+      appointment,
+      AppointmentStatusHistoryType.NEEDS_FEEDBACK,
+      appointmentDateTime,
+    )
+    appointmentHelper.createAppointmentStatusHistory(
+      appointment,
+      AppointmentStatusHistoryType.COMPLETED,
+      appointmentDateTime.plusDays(1),
+    )
 
     val ics = appointmentHelper.createAppointmentIcs(
       appointment = appointment,

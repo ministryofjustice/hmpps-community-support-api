@@ -87,20 +87,20 @@ data class TaskListStatusResponseDto(
       val hasTargetServiceCompletionDateReason = !referral.targetServiceCompletionDateReason.isNullOrBlank()
       val hasServiceDays = referral.serviceDays != null
       val hasAdditionalInformationForTheDeliveryPartner = referral.hasAdditionalInformationForTheDeliveryPartner != null
-      val hasLicenceConditionsOrZones = offenceSentence?.hasLicenceConditionsOrZones != null
+      val hasSentenceEventId = offenceSentence?.sentenceEventId != null
 
-      val populatedFieldCount = listOf(
+      val hasAnyIncompleteFields = listOf(
         hasTargetServiceCompletionDate,
         hasTargetServiceCompletionDateReason,
         hasServiceDays,
         hasAdditionalInformationForTheDeliveryPartner,
-        hasLicenceConditionsOrZones,
-      ).count { it == true }
+        hasSentenceEventId,
+      ).any { !it }
 
-      return if (populatedFieldCount == 5) {
-        TaskListStatusItem.completed()
-      } else {
+      return if (hasAnyIncompleteFields) {
         TaskListStatusItem.notStarted()
+      } else {
+        TaskListStatusItem.completed()
       }
     }
 

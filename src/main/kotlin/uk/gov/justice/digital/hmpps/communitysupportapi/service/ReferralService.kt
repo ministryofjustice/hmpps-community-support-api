@@ -37,6 +37,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentIc
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentStatusHistoryRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralOffenceSentenceRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralUserAssignmentRepository
@@ -54,6 +55,7 @@ class ReferralService(
   private val appointmentIcsRepository: AppointmentIcsRepository,
   private val appointmentStatusHistoryRepository: AppointmentStatusHistoryRepository,
   private val referralProviderAssignmentRepository: ReferralProviderAssignmentRepository,
+  private val referralOffenceSentenceRepository: ReferralOffenceSentenceRepository,
   private val referralUserAssignmentRepository: ReferralUserAssignmentRepository,
   private val referralWithdrawalDetailsRepository: ReferralWithdrawalDetailsRepository,
   private val referenceGenerator: ReferralReferenceGenerator,
@@ -80,7 +82,7 @@ class ReferralService(
     val withdrawalDetails = referralWithdrawalDetailsRepository.findByReferralId(foundReferral.id)
     val withdrawnBySameUser = withdrawalDetails?.let { it.createdBy == currentUserId }
 
-    return ReferralDetailsBffResponseDto.from(foundReferral, person, referralAssignments, withdrawalDetails != null, withdrawalDetails?.createdAt, withdrawnBySameUser)
+    return ReferralDetailsBffResponseDto.from(foundReferral, person, referralAssignments, withdrawalDetails != null, withdrawalDetails?.createdAt, withdrawnBySameUser, referralOffenceSentenceRepository.findByReferralId(foundReferral.id))
   }
 
   @Transactional
@@ -167,6 +169,10 @@ class ReferralService(
 
     if (referral.submittedEvent != null) {
       throw ConflictException("Referral $referralId has already been submitted")
+    }
+
+    if (referralOffenceSentenceRepository.findByReferralId(referralId)?.sentenceEventId == null) {
+      throw ValidationException("A sentence must be selected before submitting referral $referralId")
     }
 
     val providerAssignment = referralProviderAssignmentRepository.findByReferralId(referralId)

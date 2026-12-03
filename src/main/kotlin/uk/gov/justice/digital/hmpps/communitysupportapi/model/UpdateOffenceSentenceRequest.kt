@@ -4,6 +4,7 @@ import jakarta.validation.ValidationException
 import java.time.LocalDate
 
 data class UpdateOffenceSentenceRequest(
+  val sentenceId: String? = null,
   val offence: String? = null,
   val offenceSubCategory: String? = null,
   val outcome: String? = null,
