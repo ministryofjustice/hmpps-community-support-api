@@ -1015,7 +1015,7 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
 
     @Test
     fun `should return 404 when referral case reference is not found`() {
-      assertNotFound(GET, "/bff/ics-feedback/${referral.referenceNumber}/identified-additional-support-needs")
+      assertNotFound(GET, "/bff/ics-feedback/${UUID.randomUUID()}/identified-additional-support-needs")
     }
 
     @Test
