@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CaseNoteBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.PageResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferenceDataReferralPathwayDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralNoteOrNonContactSessionDto
@@ -26,7 +27,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralNonCo
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralNotesReferenceDataReferralPathwayRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralNotesRepository
 import java.time.OffsetDateTime
-import java.util.*
+import java.util.UUID
 
 @Service
 class CaseNoteService(
@@ -37,6 +38,7 @@ class CaseNoteService(
   private val referralNonContactSessionRepository: ReferralNonContactSessionRepository,
   private val referralNonContactSessionReferenceDataReferralPathwayRepository: ReferralNonContactSessionReferenceDataReferralPathwayRepository,
   private val personRepository: PersonRepository,
+  private val userService: UserService,
 ) {
   companion object {
     private val logger = LoggerFactory.getLogger(this::class.java)
@@ -47,6 +49,18 @@ class CaseNoteService(
     if (!pathwayIds.containsAll(pathways)) {
       throw ValidationException("One of $pathways is not a valid pathway ID")
     }
+  }
+
+  fun getCaseNote(referralReference: String, caseNoteId: UUID): CaseNoteBffResponseDto {
+    val referral = referralLookupService.findByCaseIdentifier(referralReference)
+    val note = referralNoteRepository.findByIdAndReferralIdAndDeletedAtIsNull(caseNoteId, referral.id)
+      ?: throw NotFoundException("Case note $caseNoteId not found for referral $referralReference")
+    val author = userService.getUser(note.createdBy) ?: run {
+      logger.warn("Author could not be resolved for case note {} on referral {}", caseNoteId, referralReference)
+      throw NotFoundException("Author not found for case note $caseNoteId")
+    }
+
+    return CaseNoteBffResponseDto.from(note, author, referral.referenceNumber ?: referral.id.toString())
   }
 
   @Transactional

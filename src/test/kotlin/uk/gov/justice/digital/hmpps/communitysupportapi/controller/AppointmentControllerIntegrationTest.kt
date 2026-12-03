@@ -26,6 +26,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AppointmentTimeRespo
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ChangeAppointmentDetails
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentReferenceDataBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.InPersonAppointment
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralAppointmentsBffResponseDto
@@ -1594,7 +1595,7 @@ class AppointmentControllerIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `should return 200 with session method for did-session-take-place`() {
+    fun `should return 200 with appointment type and session method for did-session-take-place`() {
       val referral = referralRepository.findById(referral.id).orElseThrow()
       val appointment = appointmentHelper.createAppointment(referral)
       val appointmentDateTime = LocalDateTime.of(2026, 3, 27, 15, 0)
@@ -1616,8 +1617,12 @@ class AppointmentControllerIntegrationTest : IntegrationTestBase() {
         .exchange()
         .expectStatus()
         .isOk
-        .expectBody()
-        .jsonPath("$.sessionMethod.type").isEqualTo("VIDEO")
+        .expectBody<IcsFeedbackDidSessionTakePlaceBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          assertThat(body.appointmentType).isEqualTo(AppointmentType.ICS)
+          assertThat(body.sessionMethod.type).isEqualTo("VIDEO")
+        }
     }
   }
 
