@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.communitysupportapi.service
 import jakarta.validation.ValidationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import uk.gov.justice.digital.hmpps.communitysupportapi.datafetcher.DraftReferralDataFetcher
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AdditionalInformationForTheDeliveryPartnerBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AdditionalSupportNeedsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AreaConfirmationBffResponseDto
@@ -23,7 +24,6 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.value
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.PersonAdditionalSupportNeeds
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ProbationPractitionerDetails
-import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Referral
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralProviderAssignment
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
@@ -35,16 +35,12 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.model.PersonIdentifier
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.ProbationOfficeSummary
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.UpdateOffenceSentenceRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.UpdateProbationPractitionerDetailsRequest
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.CommunityServiceProviderRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PduRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonAdditionalSupportNeedsRepository
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ProbationPractitionerDetailsRepository
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralCriminogenicNeedsRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralOffenceSentenceRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.RiskInformationRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.util.toFormattedDateOfBirthLong
 import uk.gov.justice.digital.hmpps.communitysupportapi.validation.PersonIdentifierValidator
 import java.time.LocalDate
@@ -54,13 +50,10 @@ import java.util.UUID
 
 @Service
 class DraftReferralService(
+  private val draftReferralDataFetcher: DraftReferralDataFetcher,
   private val referralRepository: ReferralRepository,
-  private val referralCriminogenicNeedsRepository: ReferralCriminogenicNeedsRepository,
-  private val personRepository: PersonRepository,
   private val personAdditionalSupportNeedsRepository: PersonAdditionalSupportNeedsRepository,
-  private val riskInformationRepository: RiskInformationRepository,
   private val pduRepository: PduRepository,
-  private val communityServiceProviderRepository: CommunityServiceProviderRepository,
   private val referralProviderAssignmentRepository: ReferralProviderAssignmentRepository,
   private val referralOffenceSentenceRepository: ReferralOffenceSentenceRepository,
   private val probationPractitionerDetailsRepository: ProbationPractitionerDetailsRepository,
@@ -70,16 +63,10 @@ class DraftReferralService(
   private val riskInformationService: RiskInformationService,
   private val referenceDataService: ReferenceDataService,
 ) {
-  private data class ReferralSupportNeedsContext(
-    val referral: Referral,
-    val person: Person,
-    val additionalSupportNeeds: PersonAdditionalSupportNeeds?,
-  )
-
   fun getAdditionalSupportNeedsForReferral(
     referralId: String,
   ): AdditionalSupportNeedsBffResponseDto {
-    val context = getReferralSupportNeedsContext(UUID.fromString(referralId))
+    val context = draftReferralDataFetcher.getSupportNeedsData(UUID.fromString(referralId))
 
     context.additionalSupportNeeds?.let {
       return AdditionalSupportNeedsBffResponseDto.fromNeeds(context.person, it)
@@ -90,7 +77,7 @@ class DraftReferralService(
   fun getInterpreterNeedsForReferral(
     referralId: String,
   ): NeedsInterpreterBffResponseDto {
-    val context = getReferralSupportNeedsContext(UUID.fromString(referralId))
+    val context = draftReferralDataFetcher.getSupportNeedsData(UUID.fromString(referralId))
 
     return context.additionalSupportNeeds?.let {
       NeedsInterpreterBffResponseDto.from(context.person, it)
@@ -98,18 +85,7 @@ class DraftReferralService(
   }
 
   fun getAreaConfirmationDetails(referralId: UUID, providerId: UUID): AreaConfirmationBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
-
-    val communityServiceProvider = communityServiceProviderRepository.findById(providerId)
-      .orElseThrow { NotFoundException("Community Service Provider not found for id $providerId") }
-
-    val associatedPdus = pduRepository.findByReferenceDataContractAreaId(communityServiceProvider.referenceDataContractArea.id)
-      .map { it.name }
-      .sorted()
+    val (person, communityServiceProvider, associatedPdus) = draftReferralDataFetcher.getAreaConfirmationData(referralId, providerId)
 
     val identifier = identifierValidator.validate(person.identifier)
     val crn = if (identifier is PersonIdentifier.Crn) identifier.value else ""
@@ -124,7 +100,7 @@ class DraftReferralService(
     userId: UUID,
     request: AdditionalSupportNeedsRequest,
   ): AdditionalSupportNeedsBffResponseDto {
-    val context = getReferralSupportNeedsContext(referralId)
+    val context = draftReferralDataFetcher.getSupportNeedsData(referralId)
 
     val personAdditionalSupportNeeds = if (context.additionalSupportNeeds == null) {
       createSupportNeeds(referralId, context.person.id, request, userId)
@@ -141,7 +117,7 @@ class DraftReferralService(
     userId: UUID,
     request: NeedsInterpreterRequest,
   ): NeedsInterpreterBffResponseDto {
-    val context = getReferralSupportNeedsContext(referralId)
+    val context = draftReferralDataFetcher.getSupportNeedsData(referralId)
     val personAdditionalSupportNeeds = if (context.additionalSupportNeeds == null) {
       createNeedsInterpreter(referralId, context.person.id, request, userId)
     } else {
@@ -156,11 +132,8 @@ class DraftReferralService(
     referralId: UUID,
     request: CommunityServiceProviderRequest,
   ): CommunityServiceProviderBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val communityServiceProvider = communityServiceProviderRepository.findById(request.communityServiceProviderId)
-      .orElseThrow { NotFoundException("Community Service Provider not found for id ${request.communityServiceProviderId}") }
+    val referral = draftReferralDataFetcher.getReferral(referralId)
+    val communityServiceProvider = draftReferralDataFetcher.getCommunityServiceProvider(request.communityServiceProviderId)
 
     // This is a temporary solution to ensure that only one provider assignment exists for a referral.
     // IPB-2532 is done to remove providing community service provider from the referral entity.
@@ -269,61 +242,25 @@ class DraftReferralService(
     return personAdditionalSupportNeedsRepository.save(copyRecord)
   }
 
-  private fun getReferralSupportNeedsContext(referralId: UUID): ReferralSupportNeedsContext {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
-
-    val additionalSupportNeeds = personAdditionalSupportNeedsRepository.findByReferralId(referralId)
-
-    return ReferralSupportNeedsContext(
-      referral = referral,
-      person = person,
-      additionalSupportNeeds = additionalSupportNeeds,
-    )
-  }
-
   fun getTaskListStatus(referralId: UUID): TaskListStatusResponseDto? {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val additionalSupportNeeds = personAdditionalSupportNeedsRepository.findByReferralId(referralId)
-
-    val riskInfo = riskInformationRepository.findByReferralId(referralId)
-
-    val criminogenicNeeds = referralCriminogenicNeedsRepository.findByReferralId(referralId)
-
-    val communityServiceProvider = communityServiceProviderRepository.findByReferralId(referralId)
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
-
+    val data = draftReferralDataFetcher.getTaskListData(referralId)
     val communityManager = getCommunityManagerFromNDelius(referralId)
 
-    val probationPractitionerDetails = probationPractitionerDetailsRepository.findByReferralId(referralId)
-    val offenceSentence = referralOffenceSentenceRepository.findByReferralId(referralId)
-
     return TaskListStatusResponseDto.from(
-      referral,
-      person,
-      additionalSupportNeeds,
-      riskInfo,
-      criminogenicNeeds,
-      communityServiceProvider,
+      data.referral,
+      data.person,
+      data.additionalSupportNeeds,
+      data.riskInformation,
+      data.criminogenicNeeds,
+      data.communityServiceProvider,
       communityManager,
-      probationPractitionerDetails,
-      offenceSentence,
+      data.probationPractitionerDetails,
+      data.offenceSentence,
     )
   }
 
   fun getOffenceSentenceDetails(referralId: UUID): OffenceSentenceInfoBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val (_, person) = draftReferralDataFetcher.getReferralData(referralId)
 
     val crn = getCrn(person)
       ?: throw ValidationException("Cannot retrieve offence sentence details for a person identified by prison number")
@@ -372,11 +309,7 @@ class DraftReferralService(
     userId: UUID,
     request: UpdateOffenceSentenceRequest,
   ): OffenceSentenceInfoBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val (_, person) = draftReferralDataFetcher.getReferralData(referralId)
 
     val crn = getCrn(person).orEmpty()
 
@@ -430,11 +363,7 @@ class DraftReferralService(
   }
 
   fun getAdditionalInformationForTheDeliveryPartner(referralId: UUID): AdditionalInformationForTheDeliveryPartnerBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val (referral, person) = draftReferralDataFetcher.getReferralData(referralId)
     return AdditionalInformationForTheDeliveryPartnerBffResponseDto.from(person, referral)
   }
 
@@ -444,11 +373,7 @@ class DraftReferralService(
     selection: SelectionDto,
     updatedAt: OffsetDateTime,
   ): AdditionalInformationForTheDeliveryPartnerBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val (referral, person) = draftReferralDataFetcher.getReferralData(referralId)
 
     referral.hasAdditionalInformationForTheDeliveryPartner = selection.toTriState()
     referral.additionalInformationForTheDeliveryPartner = selection.value()
@@ -459,11 +384,7 @@ class DraftReferralService(
   }
 
   fun getCommunityManagerFromNDelius(referralId: UUID): CommunityManagerDto? {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val (_, person) = draftReferralDataFetcher.getReferralData(referralId)
 
     val crn = getCrn(person)
       ?: throw ValidationException("Cannot retrieve Probation Practitioner details for a person identified by prison number")
@@ -477,8 +398,7 @@ class DraftReferralService(
     userId: UUID,
     request: UpdateProbationPractitionerDetailsRequest,
   ): ProbationPractitionerDetailsBffResponseDto {
-    referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
+    draftReferralDataFetcher.getReferral(referralId)
 
     val existingRecord = probationPractitionerDetailsRepository.findByReferralId(referralId)
 
@@ -542,24 +462,14 @@ class DraftReferralService(
   }
 
   fun getCheckDraftReferralDetailsPage(referralId: UUID): CheckDraftReferralDetailsBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val data = draftReferralDataFetcher.getCheckDraftReferralData(referralId)
+    val referral = data.referral
+    val person = data.person
     val identifier = identifierValidator.validate(person.identifier)
     val cprPerson = cprProbationService.getPersonDetails(identifier)
     val personalDetailsAndCircumstances = nDeliusService.getPersonalDetailsAndCircumstances(cprPerson)
     val communitySupportRiskDto: CommunitySupportRiskDto = riskInformationService.getRoshRisksByReferralId(referralId)
     val nationalities = cprPerson.additionalDetails?.nationalities ?: emptyList()
-    val personAdditionalSupportNeeds = personAdditionalSupportNeedsRepository.findByReferralId(referralId)
-      ?: throw NotFoundException("Additional support needs not found for referral $referralId")
-
-    val criminogenicNeeds = referralCriminogenicNeedsRepository.findByReferralId(referralId)
-      ?: throw NotFoundException("Criminogenic needs not found for referral $referralId")
-
-    val communityServiceProvider = communityServiceProviderRepository.findByReferralId(referralId)
-      ?: throw NotFoundException("Community service not found for referral $referralId")
-
     val offenceSentenceInfo = buildOffenceSentenceInfo()
     val ppDetails = getProbationPractitionerDetailsForReferral(referralId)
 
@@ -571,22 +481,20 @@ class DraftReferralService(
       personalDetailsAndCircumstances,
       communitySupportRiskDto,
       nationalities,
-      personAdditionalSupportNeeds,
-      criminogenicNeeds,
-      communityServiceProvider.referenceDataContractArea.area,
+      data.additionalSupportNeeds,
+      data.criminogenicNeeds,
+      data.communityServiceProvider.referenceDataContractArea.area,
       offenceSentenceInfo,
       ppDetails,
     )
   }
 
   fun getServiceEndDatePage(referralId: UUID): ServiceEndDatePageDto = ServiceEndDatePageDto.from(
-    referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") },
+    draftReferralDataFetcher.getReferral(referralId),
   )
 
   fun getServiceDaysPage(referralId: UUID): ServiceDaysPageDto = ServiceDaysPageDto.from(
-    referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") },
+    draftReferralDataFetcher.getReferral(referralId),
   )
 
   fun getProbationPractitionerDetailsForReferral(referralId: UUID): ProbationPractitionerDetailsBffResponseDto? {
