@@ -17,6 +17,8 @@ import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
 import org.testcontainers.utility.Base58.randomString
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CodeDescriptionDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.datafetcher.DraftReferralData
+import uk.gov.justice.digital.hmpps.communitysupportapi.datafetcher.DraftReferralDataFetcher
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.NDeliusOffenceAndSentenceDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
@@ -26,43 +28,29 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSe
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.Pdu
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.PersonIdentifier
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.UpdateProbationPractitionerDetailsRequest
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.CommunityServiceProviderRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PduRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonAdditionalSupportNeedsRepository
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ProbationPractitionerDetailsRepository
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralCriminogenicNeedsRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralOffenceSentenceRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.RiskInformationRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.validation.PersonIdentifierValidator
 import java.time.OffsetDateTime
-import java.util.Optional
 import java.util.UUID
 
 @ExtendWith(MockitoExtension::class)
 class DraftReferralServiceTest {
   @Mock
+  lateinit var draftReferralDataFetcher: DraftReferralDataFetcher
+
+  @Mock
   lateinit var referralRepository: ReferralRepository
-
-  @Mock
-  lateinit var referralCriminogenicNeedsRepository: ReferralCriminogenicNeedsRepository
-
-  @Mock
-  lateinit var personRepository: PersonRepository
 
   @Mock
   lateinit var personAdditionalSupportNeedsRepository: PersonAdditionalSupportNeedsRepository
 
   @Mock
-  lateinit var riskInformationRepository: RiskInformationRepository
-
-  @Mock
   lateinit var pduRepository: PduRepository
-
-  @Mock
-  lateinit var communityServiceProviderRepository: CommunityServiceProviderRepository
 
   @Mock
   lateinit var referralProviderAssignmentRepository: ReferralProviderAssignmentRepository
@@ -196,7 +184,7 @@ class DraftReferralServiceTest {
 
     @BeforeEach
     fun setup() {
-      reset(referralRepository, personRepository)
+      reset(draftReferralDataFetcher)
       referral = Referral(
         id = referralId,
         personId = personId,
@@ -204,8 +192,7 @@ class DraftReferralServiceTest {
         createdAt = createdAt,
         createdBy = createdBy,
       )
-      whenever(referralRepository.findById(referralId)).thenReturn(Optional.of(referral))
-      whenever(personRepository.findById(referral.personId)).thenReturn(Optional.of(person))
+      whenever(draftReferralDataFetcher.getReferralData(referralId)).thenReturn(DraftReferralData(referral, person))
     }
 
     @Test
@@ -272,7 +259,7 @@ class DraftReferralServiceTest {
 
     @Test
     fun shouldThrowWhenGivenBadData() {
-      reset(referralRepository)
+      reset(draftReferralDataFetcher)
       referral = Referral(
         id = referralId,
         personId = personId,
@@ -282,7 +269,7 @@ class DraftReferralServiceTest {
         hasAdditionalInformationForTheDeliveryPartner = true,
         additionalInformationForTheDeliveryPartner = null,
       )
-      whenever(referralRepository.findById(referralId)).thenReturn(Optional.of(referral))
+      whenever(draftReferralDataFetcher.getReferralData(referralId)).thenReturn(DraftReferralData(referral, person))
       val ex = assertThrows<IllegalStateException> {
         draftReferralService.getAdditionalInformationForTheDeliveryPartner(referralId)
       }
@@ -308,8 +295,8 @@ class DraftReferralServiceTest {
 
     @BeforeEach
     fun setup() {
-      reset(referralRepository, probationPractitionerDetailsRepository)
-      whenever(referralRepository.findById(referralId)).thenReturn(Optional.of(referral))
+      reset(draftReferralDataFetcher, probationPractitionerDetailsRepository)
+      whenever(draftReferralDataFetcher.getReferral(referralId)).thenReturn(referral)
     }
 
     @Test
