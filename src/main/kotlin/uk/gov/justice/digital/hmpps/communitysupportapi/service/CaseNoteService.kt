@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CaseNoteBffResponseDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.NonContactSessionBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.PageResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferenceDataReferralPathwayDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralNoteOrNonContactSessionDto
@@ -60,7 +61,21 @@ class CaseNoteService(
       throw NotFoundException("Author not found for case note $caseNoteId")
     }
 
-    return CaseNoteBffResponseDto.from(note, author, referral.referenceNumber ?: referral.id.toString())
+    val pathways = referralNotesReferenceDataReferralPathwayRepository.findPathwaysByNoteId(note.id).map { it.title }
+    return CaseNoteBffResponseDto.from(note, author, referral.referenceNumber ?: referral.id.toString(), pathways)
+  }
+
+  fun getNonContactSession(referralReference: String, sessionId: UUID): NonContactSessionBffResponseDto {
+    val referral = referralLookupService.findByCaseIdentifier(referralReference)
+    val session = referralNonContactSessionRepository.findByIdAndReferralIdAndDeletedAtIsNull(sessionId, referral.id)
+      ?: throw NotFoundException("Non-contact session $sessionId not found for referral $referralReference")
+    val author = userService.getUser(session.createdBy) ?: run {
+      logger.warn("Author could not be resolved for non-contact session {} on referral {}", sessionId, referralReference)
+      throw NotFoundException("Author not found for non-contact session $sessionId")
+    }
+
+    val pathways = referralNonContactSessionReferenceDataReferralPathwayRepository.findPathwaysBySessionId(session.id).map { it.title }
+    return NonContactSessionBffResponseDto.from(session, author, referral.referenceNumber ?: referral.id.toString(), pathways)
   }
 
   @Transactional

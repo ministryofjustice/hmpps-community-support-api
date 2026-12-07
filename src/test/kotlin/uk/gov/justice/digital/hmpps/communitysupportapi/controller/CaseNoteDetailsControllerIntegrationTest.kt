@@ -10,8 +10,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.GET
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralNotesReferenceDataReferralPathway
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralNotesReferenceDataReferralPathwayRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralNotesRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralUserRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.ReferralNotesFactory
@@ -24,6 +26,9 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var notesRepository: ReferralNotesRepository
+
+  @Autowired
+  private lateinit var pathways: ReferralNotesReferenceDataReferralPathwayRepository
 
   @Autowired
   private lateinit var userRepository: ReferralUserRepository
@@ -59,7 +64,7 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
       .json(
         """
         {
-          "pageTitle": "Case note",
+          "pageTitle": "Case note details",
           "heading": "Case note",
           "backLink": {"href": "/referral/${referral.referenceNumber}/notes", "text": "Back"},
           "summaryList": {
@@ -68,7 +73,8 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
               {"key": {"text": "Added on"}, "value": {"text": "Wed 2 Dec 2026 11:28am"}},
               {"key": {"text": "Added by"}, "value": {"text": "Alex & Smith"}},
               {"key": {"text": "Case note title"}, "value": {"text": "Title <script>"}},
-              {"key": {"text": "Case note details"}, "value": {"html": "$longDetails<br>&lt;script&gt;&amp;<br>Last<br>line"}}
+              {"key": {"text": "Case note details"}, "value": {"html": "$longDetails<br>&lt;script&gt;&amp;<br>Last<br>line"}},
+              {"key": {"text": "Email sent to probation practicioner"}, "value": {"text": "No"}}
             ]
           }
         }
@@ -98,6 +104,51 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
 
     userRepository.findByHmppsAuthUsernameIgnoreCase("new.author@example.com")?.fullName shouldBe "New Author"
     wireMockServer.verify(1, getRequestedFor(urlEqualTo("/users/new.author@example.com")))
+  }
+
+  @Test
+  fun `shows linked pathways in display order without unrelated or duplicate pathways`() {
+    val referral = referralHelper.createReferral()
+    referralHelper.ensureReferralUser(hmppsAuthId = "pathway-author", username = "pathway.author", fullName = "Pathway Author")
+    val note = notesRepository.save(
+      ReferralNotesFactory().withReferralId(referral.id).withCreatedBy("pathway.author").withShouldNotify(true).create(),
+    )
+    val other = notesRepository.save(
+      ReferralNotesFactory().withReferralId(referral.id).withCreatedBy("pathway.author").create(),
+    )
+    val housing = UUID.fromString("ca4d147f-cbc3-4c2d-9e33-627c9974d802")
+    val jobs = UUID.fromString("ca4d147f-cbc3-4c2d-9e33-627c9974d803")
+    val community = UUID.fromString("ca4d147f-cbc3-4c2d-9e33-627c9974d801")
+    pathways.saveAll(
+      listOf(
+        ReferralNotesReferenceDataReferralPathway(UUID.randomUUID(), jobs, note.id),
+        ReferralNotesReferenceDataReferralPathway(UUID.randomUUID(), housing, note.id),
+        ReferralNotesReferenceDataReferralPathway(UUID.randomUUID(), housing, note.id),
+        ReferralNotesReferenceDataReferralPathway(UUID.randomUUID(), community, other.id),
+      ),
+    )
+
+    webTestClient.get()
+      .uri(path(referral.referenceNumber!!, note.id))
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody()
+      .jsonPath("$.summaryList.rows.length()").isEqualTo(7)
+      .jsonPath("$.summaryList.rows[3].key.text").isEqualTo("Related pathways")
+      .jsonPath("$.summaryList.rows[3].value.html").isEqualTo("Housing support<br>Jobs and skills support")
+      .jsonPath("$.summaryList.rows[4].key.text").isEqualTo("Case note title")
+      .jsonPath("$.summaryList.rows[6].key.text").isEqualTo("Email sent to probation practicioner")
+      .jsonPath("$.summaryList.rows[6].value.text").isEqualTo("Yes")
+
+    webTestClient.get()
+      .uri(path(referral.referenceNumber!!, other.id))
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody()
+      .jsonPath("$.summaryList.rows[3].key.text").isEqualTo("Related pathway")
+      .jsonPath("$.summaryList.rows[3].value.html").isEqualTo("Community links")
   }
 
   @Test
