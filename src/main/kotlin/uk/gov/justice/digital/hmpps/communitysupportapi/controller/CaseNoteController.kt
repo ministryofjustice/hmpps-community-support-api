@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CaseNoteBffResponseDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.NonContactSessionBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferenceDataReferralPathwaysDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralNotesBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SubmitCaseNoteRequest
@@ -64,6 +65,34 @@ class CaseNoteController(
   ): ResponseEntity<CaseNoteBffResponseDto> {
     logger.info("Fetching case note {} for referral {}", caseNoteId, referralReference)
     return ResponseEntity.ok(caseNoteService.getCaseNote(referralReference, caseNoteId))
+  }
+
+  @Operation(summary = "Get a non-contact activity detail page")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Non-contact activity details retrieved successfully",
+        content = [
+          Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = NonContactSessionBffResponseDto::class),
+          ),
+        ],
+      ),
+      ApiResponse(responseCode = "400", description = "Invalid referral or session identifier", content = [Content(mediaType = "application/json")]),
+      ApiResponse(responseCode = "401", description = "Authentication required", content = [Content(mediaType = "application/json")]),
+      ApiResponse(responseCode = "403", description = "Required role missing", content = [Content(mediaType = "application/json")]),
+      ApiResponse(responseCode = "404", description = "Referral, session or author not found", content = [Content(mediaType = "application/json")]),
+    ],
+  )
+  @GetMapping("/bff/referral/{referralReference}/non-contact-session/{sessionId}")
+  fun getNonContactSession(
+    @PathVariable referralReference: String,
+    @PathVariable sessionId: UUID,
+  ): ResponseEntity<NonContactSessionBffResponseDto> {
+    logger.info("Fetching non-contact session {} for referral {}", sessionId, referralReference)
+    return ResponseEntity.ok(caseNoteService.getNonContactSession(referralReference, sessionId))
   }
 
   @Operation(summary = "Submit a case note")
