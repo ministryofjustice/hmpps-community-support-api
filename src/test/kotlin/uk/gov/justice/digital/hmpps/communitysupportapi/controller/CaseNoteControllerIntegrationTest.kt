@@ -18,6 +18,7 @@ import org.springframework.test.web.reactive.server.expectBody
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferenceDataReferralPathwayDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferenceDataReferralPathwaysDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralNoteType
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralNotesBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SubmitCaseNoteRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SubmitNonContactSessionRequest
@@ -392,9 +393,11 @@ class CaseNoteControllerIntegrationTest : IntegrationTestBase() {
     @Test
     fun `should return notes and non-contact sessions merged newest first`() {
       val referral = referralHelper.createReferral()
+      val noteId = UUID.randomUUID()
+      val sessionId = UUID.randomUUID()
       caseNoteRepository.save(
         ReferralNote(
-          id = UUID.randomUUID(),
+          id = noteId,
           referralId = referral.id,
           createdAt = baseTime,
           createdBy = "Note author",
@@ -404,7 +407,7 @@ class CaseNoteControllerIntegrationTest : IntegrationTestBase() {
       )
       referralNonContactSessionRepository.save(
         ReferralNonContactSession(
-          id = UUID.randomUUID(),
+          id = sessionId,
           referralId = referral.id,
           createdAt = baseTime.plusDays(1).plusHours(15),
           createdBy = "Session author",
@@ -431,11 +434,86 @@ class CaseNoteControllerIntegrationTest : IntegrationTestBase() {
           page.totalElements shouldBe 2
           page.totalPages shouldBe 1
           page.content.map { it.title } shouldBe listOf("Session title", "Note title")
+          page.content.map { it.id to it.noteType } shouldBe listOf(
+            sessionId to ReferralNoteType.NON_CONTACT_SESSION,
+            noteId to ReferralNoteType.CASE_NOTE,
+          )
           page.content[0].createdAt shouldBe "Wed 7 Jan 2026 10:02am"
           page.content[0].createdBy shouldBe "Session author"
           page.content[1].createdAt shouldBe "Mon 5 Jan 2026 7:02pm"
           page.content[1].details shouldBe "Note details"
           page.content[1].detailsTruncated shouldBe false
+        }
+
+      webTestClient.get()
+        .uri("/bff/referral/${referral.referenceNumber}/notes")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody()
+        .jsonPath("$.notesAndNonContactSessions.content[0].noteType").isEqualTo("NON_CONTACT_SESSION")
+        .jsonPath("$.notesAndNonContactSessions.content[1].noteType").isEqualTo("CASE_NOTE")
+    }
+
+    @Test
+    fun `should preserve source type across pages with identical content and timestamps`() {
+      val referral = referralHelper.createReferral()
+      val noteId = UUID.fromString("00000000-0000-0000-0000-000000000001")
+      val sessionId = UUID.fromString("00000000-0000-0000-0000-000000000002")
+      caseNoteRepository.save(
+        ReferralNote(
+          id = noteId,
+          referralId = referral.id,
+          createdAt = baseTime,
+          createdBy = "Author",
+          title = "Same title",
+          details = "Same details",
+        ),
+      )
+      referralNonContactSessionRepository.save(
+        ReferralNonContactSession(
+          id = sessionId,
+          referralId = referral.id,
+          createdAt = baseTime,
+          createdBy = "Author",
+          title = "Same title",
+          details = "Same details",
+          startDateTime = baseTime,
+          durationHours = 1,
+          durationMinutes = 0,
+        ),
+      )
+
+      listOf(
+        0 to (sessionId to ReferralNoteType.NON_CONTACT_SESSION),
+        1 to (noteId to ReferralNoteType.CASE_NOTE),
+      ).forEach { (pageNumber, expected) ->
+        webTestClient.get()
+          .uri("/bff/referral/${referral.referenceNumber}/notes?page=$pageNumber&size=1")
+          .headers(setAuthorisation())
+          .exchange()
+          .expectStatus().isOk
+          .expectBody<ReferralNotesBffResponseDto>()
+          .consumeWith { response ->
+            val page = response.responseBody!!.notesAndNonContactSessions
+            page.page shouldBe pageNumber
+            page.totalElements shouldBe 2
+            page.totalPages shouldBe 2
+            page.content.single().let { (it.id to it.noteType) shouldBe expected }
+          }
+      }
+
+      webTestClient.get()
+        .uri("/bff/referral/${referral.referenceNumber}/notes?page=2&size=1")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<ReferralNotesBffResponseDto>()
+        .consumeWith { response ->
+          val page = response.responseBody!!.notesAndNonContactSessions
+          page.content.size shouldBe 0
+          page.totalElements shouldBe 2
+          page.totalPages shouldBe 2
         }
     }
 
@@ -560,6 +638,7 @@ class CaseNoteControllerIntegrationTest : IntegrationTestBase() {
           page.totalElements shouldBe 1
           page.totalPages shouldBe 1
           page.content.map { it.title } shouldBe listOf("Active note")
+          page.content.single().noteType shouldBe ReferralNoteType.CASE_NOTE
         }
     }
 
@@ -616,6 +695,7 @@ class CaseNoteControllerIntegrationTest : IntegrationTestBase() {
           val page = response.responseBody!!.notesAndNonContactSessions
           page.totalElements shouldBe 1
           page.content.map { it.title } shouldBe listOf("Own note")
+          page.content.single().noteType shouldBe ReferralNoteType.CASE_NOTE
         }
     }
   }

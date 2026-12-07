@@ -11,8 +11,14 @@ data class ReferralNotesBffResponseDto(
   val notesAndNonContactSessions: PageResponse<ReferralNoteOrNonContactSessionDto>,
 )
 
+enum class ReferralNoteType {
+  CASE_NOTE,
+  NON_CONTACT_SESSION,
+}
+
 data class ReferralNoteOrNonContactSessionDto(
   val id: UUID,
+  val noteType: ReferralNoteType,
   val createdAt: String,
   val createdBy: String,
   val title: String,
@@ -24,6 +30,7 @@ data class ReferralNoteOrNonContactSessionDto(
       val truncatedDetails = row.details.truncateDetails()
       return ReferralNoteOrNonContactSessionDto(
         id = row.id,
+        noteType = ReferralNoteType.valueOf(row.noteType),
         createdAt = row.createdAt.format(SHORT_DATE_TIME_FORMAT),
         createdBy = row.createdBy,
         title = row.title,
