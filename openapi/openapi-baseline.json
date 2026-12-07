@@ -3191,6 +3191,29 @@
           }
         ]
       },
+      "NonContactSessionBffResponseDto": {
+        "properties": {
+          "backLink": {
+            "$ref": "#/components/schemas/GovukFrontendBackLink"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "pageTitle": {
+            "type": "string"
+          },
+          "summaryList": {
+            "$ref": "#/components/schemas/GovukFrontendSummaryList"
+          }
+        },
+        "required": [
+          "backLink",
+          "heading",
+          "pageTitle",
+          "summaryList"
+        ],
+        "type": "object"
+      },
       "OffenceSentenceDto": {
         "properties": {
           "expectedReleaseDate": {
@@ -7281,6 +7304,70 @@
           }
         },
         "summary": "Get a case note detail page",
+        "tags": [
+          "case-note-controller"
+        ]
+      }
+    },
+    "/bff/referral/{referralReference}/non-contact-session/{sessionId}": {
+      "get": {
+        "operationId": "getNonContactSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "referralReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NonContactSessionBffResponseDto"
+                }
+              }
+            },
+            "description": "Non-contact activity details retrieved successfully"
+          },
+          "400": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Invalid referral or session identifier"
+          },
+          "401": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Authentication required"
+          },
+          "403": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Required role missing"
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Referral, session or author not found"
+          }
+        },
+        "summary": "Get a non-contact activity detail page",
         "tags": [
           "case-note-controller"
         ]
