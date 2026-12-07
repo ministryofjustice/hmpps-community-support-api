@@ -39,9 +39,11 @@ class CaseNoteBffResponseDtoTest {
       details = "Details",
     )
 
-    summary(emptyList()).rows.map { it.key.text }.contains("Related pathway") shouldBe false
+    summary(emptyList()).rows.map { it.key.text }.filter { it?.startsWith("Related pathway") == true } shouldBe emptyList()
+    summary(listOf("<Housing & support>")).rows[3].key.text shouldBe "Related pathway"
     summary(listOf("<Housing & support>")).rows[3].value shouldBe
       GovukFrontendSummaryListContent(html = "&lt;Housing &amp; support&gt;")
+    summary(listOf("<Housing & support>", "Jobs")).rows[3].key.text shouldBe "Related pathways"
     summary(listOf("<Housing & support>", "Jobs")).rows[3].value shouldBe
       GovukFrontendSummaryListContent(html = "&lt;Housing &amp; support&gt;<br>Jobs")
   }

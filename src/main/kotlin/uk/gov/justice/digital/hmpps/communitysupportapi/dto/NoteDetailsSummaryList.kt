@@ -19,7 +19,8 @@ internal fun noteDetailsSummaryList(
     add(noteDetailsRow("Added on", GovukFrontendSummaryListContent(text = createdAt.format(SHORT_DATE_TIME_FORMAT))))
     add(noteDetailsRow("Added by", GovukFrontendSummaryListContent(text = authorName)))
     if (pathways.isNotEmpty()) {
-      add(noteDetailsRow("Related pathway", GovukFrontendSummaryListContent(html = pathways.joinToString("<br>") { htmlEscape(it) })))
+      val label = if (pathways.size == 1) "Related pathway" else "Related pathways"
+      add(noteDetailsRow(label, GovukFrontendSummaryListContent(html = pathways.joinToString("<br>") { htmlEscape(it) })))
     }
     add(noteDetailsRow(titleLabel, GovukFrontendSummaryListContent(text = title)))
     add(

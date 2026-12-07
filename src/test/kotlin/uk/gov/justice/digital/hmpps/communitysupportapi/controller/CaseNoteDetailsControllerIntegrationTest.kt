@@ -135,7 +135,7 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
       .expectStatus().isOk
       .expectBody()
       .jsonPath("$.summaryList.rows.length()").isEqualTo(7)
-      .jsonPath("$.summaryList.rows[3].key.text").isEqualTo("Related pathway")
+      .jsonPath("$.summaryList.rows[3].key.text").isEqualTo("Related pathways")
       .jsonPath("$.summaryList.rows[3].value.html").isEqualTo("Housing support<br>Jobs and skills support")
       .jsonPath("$.summaryList.rows[4].key.text").isEqualTo("Case note title")
       .jsonPath("$.summaryList.rows[6].key.text").isEqualTo("Email sent to probation practicioner")
