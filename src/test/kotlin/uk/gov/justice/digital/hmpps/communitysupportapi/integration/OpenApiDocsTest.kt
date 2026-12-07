@@ -67,6 +67,20 @@ class OpenApiDocsTest : IntegrationTestBase() {
   }
 
   @Test
+  fun `notes list item schema documents required note type values`() {
+    webTestClient.get()
+      .uri("/v3/api-docs")
+      .exchange()
+      .expectStatus().isOk
+      .expectBody()
+      .jsonPath("$.components.schemas.ReferralNoteOrNonContactSessionDto.properties.noteType.enum[0]").isEqualTo("CASE_NOTE")
+      .jsonPath("$.components.schemas.ReferralNoteOrNonContactSessionDto.properties.noteType.enum[1]").isEqualTo("NON_CONTACT_SESSION")
+      .jsonPath("$.components.schemas.ReferralNoteOrNonContactSessionDto.required").value<List<String>> {
+        assertThat(it).contains("noteType")
+      }
+  }
+
+  @Test
   fun `the open api json is valid`() {
     val result = OpenAPIV3Parser().readLocation("http://localhost:$port/v3/api-docs", null, null)
     assertThat(result.messages).isEmpty()

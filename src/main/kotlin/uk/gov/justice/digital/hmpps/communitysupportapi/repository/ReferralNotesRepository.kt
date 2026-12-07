@@ -9,6 +9,7 @@ import java.util.UUID
 
 interface ReferralNoteOrNonContactSessionRow {
   val id: UUID
+  val noteType: String
   val createdAt: LocalDateTime
   val createdBy: String
   val title: String
@@ -23,12 +24,12 @@ interface ReferralNotesRepository : JpaRepository<ReferralNote, UUID> {
   @Query(
     value = """
       SELECT items.id AS id, items.created_at AS "createdAt", items.created_by AS "createdBy",
-        items.title AS title, items.details AS details
+        items.title AS title, items.details AS details, items.note_type AS "noteType"
       FROM (
-        SELECT id, referral_id, created_at, created_by, title, details
+        SELECT id, referral_id, created_at, created_by, title, details, 'CASE_NOTE' AS note_type
         FROM referral_notes WHERE deleted_at IS NULL
         UNION ALL
-        SELECT id, referral_id, created_at, created_by, title, details
+        SELECT id, referral_id, created_at, created_by, title, details, 'NON_CONTACT_SESSION' AS note_type
         FROM referral_non_contact_session WHERE deleted_at IS NULL
       ) items
       WHERE items.referral_id = :referralId
