@@ -401,15 +401,14 @@ class AppointmentService(
   }
 
   /**
-   * Returns the referral's first name and the latest created ICS appointment date and time for the session details page.
+   * Returns the referral's first name and the selected ICS appointment date and time.
    */
   @Transactional(readOnly = true)
-  fun getIcsFeedbackSessionDetailsPage(caseReference: String): IcsFeedbackSessionDetailsBffDto {
+  fun getIcsFeedbackSessionDetailsPage(caseReference: String, icsId: UUID): IcsFeedbackSessionDetailsBffDto {
     val referral = referralLookupService.findByCaseIdentifier(caseReference)
-    val referralFirstName = referralFirstName(referral)
-    val appointmentHistory = getLatestCreatedIcsAppointmentHistory(referral)
+    val appointmentHistory = getIcsAppointmentHistoryForReferral(referral, icsId)
 
-    return IcsFeedbackSessionDetailsBffDto.from(referralFirstName, appointmentHistory)
+    return IcsFeedbackSessionDetailsBffDto.from(referralFirstName(referral), appointmentHistory)
   }
 
   /**
@@ -435,20 +434,15 @@ class AppointmentService(
     .firstName
 
   /**
-   * Returns the appointment type and session method of the most recently created ICS appointment for a referral.
+   * Returns the appointment type and session method of the selected ICS appointment.
    */
   @Transactional(readOnly = true)
-  fun getIcsFeedbackAppointmentSummary(caseReference: String): IcsFeedbackDidSessionTakePlaceBffDto {
+  fun getIcsFeedbackAppointmentSummary(caseReference: String, icsId: UUID): IcsFeedbackDidSessionTakePlaceBffDto {
     val referral = referralLookupService.findByCaseIdentifier(caseReference)
-    val appointment = getLatestCreatedIcsAppointmentHistory(referral)
-    val response = AppointmentIcsResponse.from(
-      appointment,
-      getLatestAppointmentStatus(appointment.appointment.id),
-      getReferralName(appointment.appointment),
-    )
+    val appointment = getIcsAppointmentHistoryForReferral(referral, icsId)
     return IcsFeedbackDidSessionTakePlaceBffDto(
-      appointmentType = response.appointmentType,
-      sessionMethod = response.sessionMethod,
+      appointmentType = appointment.appointment.type,
+      sessionMethod = AppointmentIcsResponse.buildSessionMethod(appointment.appointmentDelivery),
     )
   }
 
