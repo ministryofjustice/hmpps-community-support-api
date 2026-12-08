@@ -7,4 +7,5 @@ generic-service:
 
   env:
     HMPPS_AUTH_URL: "https://sign-in.hmpps.service.justice.gov.uk/auth"
+    NOTIFY_ENABLED: "true"
 
