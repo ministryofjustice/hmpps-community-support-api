@@ -66,7 +66,7 @@ class ReferralUserAssignmentServiceTest(@Autowired private val userService: User
 
   @BeforeEach
   fun setUp() {
-    notifyService = NotifyService(notifyClient)
+    notifyService = NotifyService(notifyClient, notifyEnabled = true)
     referralAssignmentService = ReferralAssignmentService(
       referralUserAssignmentRepository = referralUserAssignmentRepository,
       userService = userService,
