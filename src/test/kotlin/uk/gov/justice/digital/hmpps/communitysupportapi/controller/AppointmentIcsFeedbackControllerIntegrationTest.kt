@@ -19,9 +19,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CaseWorkerSummaryDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.RecordSessionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SessionDurationRequest
@@ -124,8 +122,79 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
   // ── Tests ─────────────────────────────────────────────────────────────────
 
   @Nested
-  @DisplayName("Latest created ICS feedback journey")
+  @DisplayName("ICS feedback appointment selection")
   inner class LatestCreatedFeedback {
+    @Test
+    fun `should return page data for the selected appointment rather than the newest booking`() {
+      val phoneId = createIcsAppointmentId()
+      val videoId = createIcsAppointmentId(
+        LocalDateTime.of(2026, 4, 10, 11, 0),
+        AppointmentDeliveryMethod.VIDEO_CALL,
+        createdAt = LocalDateTime.of(2026, 4, 9, 9, 0),
+      )
+
+      listOf(phoneId to "PHONE", videoId to "VIDEO").forEachIndexed { index, (id, method) ->
+        webTestClient.post()
+          .uri("/bff/ics-feedback/$referralCaseReference/did-session-take-place")
+          .headers(setAuthorisation())
+          .contentType(MediaType.APPLICATION_JSON)
+          .bodyValue(mapOf("icsId" to id))
+          .exchange()
+          .expectStatus().isOk
+          .expectBody()
+          .jsonPath("$.appointmentType").isEqualTo("ICS")
+          .jsonPath("$.sessionMethod.type").isEqualTo(method)
+          .jsonPath("$.date").doesNotExist()
+
+        webTestClient.post()
+          .uri("/bff/ics-feedback/$referralCaseReference/session-details")
+          .headers(setAuthorisation())
+          .contentType(MediaType.APPLICATION_JSON)
+          .bodyValue(mapOf("icsId" to id))
+          .exchange()
+          .expectStatus().isOk
+          .expectBody()
+          .jsonPath("$.date").isEqualTo(LocalDate.of(2026, 4, 9 + index).toString())
+          .jsonPath("$.time.hour").isEqualTo(10 + index)
+          .jsonPath("$.referralFirstName").isEqualTo("Alex")
+          .jsonPath("$.sessionMethod").doesNotExist()
+      }
+    }
+
+    @Test
+    fun `should reject a missing appointment ID instead of using the newest booking`() {
+      createIcsAppointmentId()
+
+      listOf("did-session-take-place", "session-details").forEach { page ->
+        listOf("{}", """{"icsId":"invalid"}""").forEach { body ->
+          webTestClient.post()
+            .uri("/bff/ics-feedback/$referralCaseReference/$page")
+            .headers(setAuthorisation())
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(body)
+            .exchange()
+            .expectStatus().isBadRequest
+        }
+      }
+    }
+
+    @Test
+    fun `should not return page data for an appointment on another referral`() {
+      val selectedId = createIcsAppointmentId()
+      val otherPerson = referralHelper.createPerson(firstName = "Sam", lastName = "Jones", identifier = "X654322")
+      val otherReferral = referralHelper.createReferral(otherPerson, referenceNumber = "AB1235CD", submittedBy = testUser)
+
+      listOf("did-session-take-place", "session-details").forEach { page ->
+        webTestClient.post()
+          .uri("/bff/ics-feedback/${otherReferral.referenceNumber}/$page")
+          .headers(setAuthorisation())
+          .contentType(MediaType.APPLICATION_JSON)
+          .bodyValue(mapOf("icsId" to selectedId))
+          .exchange()
+          .expectStatus().isNotFound
+      }
+    }
+
     @Test
     fun `should submit feedback for a retrospective appointment after a later session already has feedback`() {
       whenever(userMapper.fromToken(any<HmppsAuthenticationHolder>())).thenReturn(testUser)
@@ -168,27 +237,16 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
           assertThat(body.time.hour).isEqualTo(9)
         }
 
-      webTestClient.get()
+      webTestClient.post()
         .uri("/bff/ics-feedback/$referralCaseReference/session-details")
         .headers(setAuthorisation())
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(mapOf("icsId" to retrospectiveId))
         .exchange()
         .expectStatus().isOk
-        .expectBody<IcsFeedbackSessionDetailsBffDto>()
-        .consumeWith { result ->
-          val body = result.responseBody!!
-          assertThat(body.date).isEqualTo(LocalDate.of(2026, 4, 1))
-          assertThat(body.time.hour).isEqualTo(9)
-        }
-
-      webTestClient.get()
-        .uri("/bff/ics-feedback/$referralCaseReference/did-session-take-place")
-        .headers(setAuthorisation())
-        .exchange()
-        .expectStatus().isOk
-        .expectBody<IcsFeedbackDidSessionTakePlaceBffDto>()
-        .consumeWith { result ->
-          assertThat(result.responseBody!!.sessionMethod.type).isEqualTo("VIDEO")
-        }
+        .expectBody()
+        .jsonPath("$.date").isEqualTo("2026-04-01")
+        .jsonPath("$.time.hour").isEqualTo(9)
 
       webTestClient.get()
         .uri("/bff/referral/$referralCaseReference/ics_appointment_feedback_details")

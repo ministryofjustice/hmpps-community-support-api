@@ -185,7 +185,7 @@ data class AppointmentIcsResponse(
       )
     }
 
-    private fun buildSessionMethod(delivery: AppointmentDelivery?): SessionMethod {
+    internal fun buildSessionMethod(delivery: AppointmentDelivery?): SessionMethod {
       if (delivery == null) return VirtualAppointment(type = "UNKNOWN")
       return when (delivery.method) {
         AppointmentDeliveryMethod.PHONE_CALL ->

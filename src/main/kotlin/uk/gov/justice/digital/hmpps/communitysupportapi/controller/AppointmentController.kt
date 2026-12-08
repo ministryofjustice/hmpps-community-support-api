@@ -27,6 +27,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentReq
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
@@ -364,16 +365,17 @@ class AppointmentController(
         description = "Appointment type and session method found",
         content = [Content(mediaType = "application/json", schema = Schema(implementation = IcsFeedbackDidSessionTakePlaceBffDto::class))],
       ),
+      ApiResponse(responseCode = "400", description = "Missing or invalid ICS appointment ID"),
       ApiResponse(responseCode = "404", description = "Referral or ICS appointment not found", content = [Content(mediaType = "application/json")]),
     ],
   )
-  @GetMapping("/bff/ics-feedback/{caseReference}/did-session-take-place")
+  @PostMapping("/bff/ics-feedback/{caseReference}/did-session-take-place")
   fun getIcsFeedbackDidSessionTakePlace(
     @PathVariable caseReference: String,
-  ): ResponseEntity<IcsFeedbackDidSessionTakePlaceBffDto> {
-    log.info("GET /bff/ics-feedback/{}/did-session-take-place", caseReference)
-    return ResponseEntity.ok(appointmentService.getIcsFeedbackAppointmentSummary(caseReference))
-  }
+    @RequestBody request: IcsFeedbackAppointmentRequest,
+  ): ResponseEntity<IcsFeedbackDidSessionTakePlaceBffDto> = ResponseEntity.ok(
+    appointmentService.getIcsFeedbackAppointmentSummary(caseReference, request.icsId),
+  )
 
   @Operation(summary = "Get referral first name, appointment date and time for the ICS feedback attendance page")
   @ApiResponses(
@@ -403,16 +405,17 @@ class AppointmentController(
         description = "Session details found",
         content = [Content(mediaType = "application/json", schema = Schema(implementation = IcsFeedbackSessionDetailsBffDto::class))],
       ),
+      ApiResponse(responseCode = "400", description = "Missing or invalid ICS appointment ID"),
       ApiResponse(responseCode = "404", description = "Referral or ICS appointment not found", content = [Content(mediaType = "application/json")]),
     ],
   )
-  @GetMapping("/bff/ics-feedback/{caseReference}/session-details")
+  @PostMapping("/bff/ics-feedback/{caseReference}/session-details")
   fun getIcsFeedbackSessionDetailsPage(
     @PathVariable caseReference: String,
-  ): ResponseEntity<IcsFeedbackSessionDetailsBffDto> {
-    log.info("GET /bff/ics-feedback/{}/session-details", caseReference)
-    return ResponseEntity.ok(appointmentService.getIcsFeedbackSessionDetailsPage(caseReference))
-  }
+    @RequestBody request: IcsFeedbackAppointmentRequest,
+  ): ResponseEntity<IcsFeedbackSessionDetailsBffDto> = ResponseEntity.ok(
+    appointmentService.getIcsFeedbackSessionDetailsPage(caseReference, request.icsId),
+  )
 
   @Operation(summary = "Get referral first name for the ICS feedback session feedback page")
   @ApiResponses(
