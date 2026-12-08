@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mockito.mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import uk.gov.service.notify.NotificationClient
 import java.util.UUID
 
@@ -18,7 +19,7 @@ class NotifyServiceTest {
 
   @BeforeEach
   fun setUp() {
-    notifyService = NotifyService(notifyClient = notificationClient)
+    notifyService = NotifyService(notifyClient = notificationClient, notifyEnabled = true)
   }
 
   @Test
@@ -31,5 +32,13 @@ class NotifyServiceTest {
       mapOf("name" to "value"),
       null,
     )
+  }
+
+  @Test
+  fun `should not send email when notify is disabled`() {
+    notifyService = NotifyService(notifyClient = notificationClient, notifyEnabled = false)
+    val templateId = UUID.randomUUID().toString()
+    notifyService.sendEmail(templateId, "test@justice.gov.uk", mapOf("name" to "value"))
+    verifyNoInteractions(notificationClient)
   }
 }
