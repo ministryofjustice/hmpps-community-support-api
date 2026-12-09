@@ -2808,6 +2808,18 @@
         ],
         "type": "object"
       },
+      "IcsFeedbackAppointmentRequest": {
+        "properties": {
+          "icsId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "icsId"
+        ],
+        "type": "object"
+      },
       "IcsFeedbackAttendanceBffDto": {
         "properties": {
           "date": {
@@ -5749,7 +5761,7 @@
       }
     },
     "/bff/ics-feedback/{caseReference}/did-session-take-place": {
-      "get": {
+      "post": {
         "operationId": "getIcsFeedbackDidSessionTakePlace",
         "parameters": [
           {
@@ -5761,6 +5773,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IcsFeedbackAppointmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -5771,6 +5793,16 @@
               }
             },
             "description": "Appointment type and session method found"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcsFeedbackDidSessionTakePlaceBffDto"
+                }
+              }
+            },
+            "description": "Missing or invalid ICS appointment ID"
           },
           "404": {
             "content": {
@@ -6017,7 +6049,7 @@
       }
     },
     "/bff/ics-feedback/{caseReference}/session-details": {
-      "get": {
+      "post": {
         "operationId": "getIcsFeedbackSessionDetailsPage",
         "parameters": [
           {
@@ -6029,6 +6061,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IcsFeedbackAppointmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -6039,6 +6081,16 @@
               }
             },
             "description": "Session details found"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcsFeedbackSessionDetailsBffDto"
+                }
+              }
+            },
+            "description": "Missing or invalid ICS appointment ID"
           },
           "404": {
             "content": {
