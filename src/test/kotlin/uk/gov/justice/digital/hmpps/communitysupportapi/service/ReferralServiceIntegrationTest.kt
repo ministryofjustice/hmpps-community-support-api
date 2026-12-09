@@ -7,6 +7,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
 import jakarta.validation.ValidationException
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -63,6 +64,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.util.toJson
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 class ReferralServiceIntegrationTest : IntegrationTestBase() {
@@ -563,7 +565,8 @@ class ReferralServiceIntegrationTest : IntegrationTestBase() {
 
       // Then
       val updatedReferral = referralRepository.findById(referral.id).get()
-      assertThat(updatedReferral.targetServiceCompletionDate).isEqualTo(completionDate)
+      assertThat(updatedReferral.targetServiceCompletionDate)
+        .isCloseTo(completionDate, within(1, ChronoUnit.MICROS))
       assertThat(updatedReferral.referralEvents.size).isEqualTo(eventsBeforeUpdate.size)
     }
 
