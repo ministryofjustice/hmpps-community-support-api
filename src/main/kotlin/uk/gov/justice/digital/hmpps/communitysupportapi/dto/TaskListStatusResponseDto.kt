@@ -1,7 +1,7 @@
 package uk.gov.justice.digital.hmpps.communitysupportapi.dto
 
+import uk.gov.justice.digital.hmpps.communitysupportapi.datafetcher.DraftReferralTaskListData
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.CommunityManagerDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.PersonAdditionalSupportNeeds
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ProbationPractitionerDetails
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferenceDataCommunityServiceProvider
@@ -23,23 +23,16 @@ data class TaskListStatusResponseDto(
 ) {
   companion object {
     fun from(
-      referral: Referral,
-      person: Person,
-      additionalSupportNeeds: PersonAdditionalSupportNeeds?,
-      riskInfo: RiskInformation?,
-      criminogenicNeeds: ReferralCriminogenicNeeds?,
-      referenceDataCommunityServiceProvider: ReferenceDataCommunityServiceProvider?,
+      taskListResponseData: DraftReferralTaskListData,
       communityManager: CommunityManagerDto? = null,
-      probationPractitionerDetails: ProbationPractitionerDetails? = null,
-      offenceSentence: ReferralOffenceSentence? = null,
     ): TaskListStatusResponseDto {
       val confirmPersonalDetailsStatus = TaskListStatusItem.completed()
-      val checkRiskInformationStatus = getRiskInfoStatus(riskInfo)
-      val selectThePersonsNeedsStatus = getCriminogenicNeedsStatus(criminogenicNeeds)
-      val addAdditionalSupportNeedsStatus = getAdditionalSupportNeedsStatus(additionalSupportNeeds)
-      val addAdditionalInformationStatus = getAdditionalInformationStatus(referral, offenceSentence)
-      val selectAnAreaForReferralStatus = getCommunityServiceProviderStatus(referenceDataCommunityServiceProvider)
-      val contactDetailsStatus = getContactDetailsStatus(communityManager, probationPractitionerDetails)
+      val checkRiskInformationStatus = getRiskInfoStatus(taskListResponseData.riskInformation)
+      val selectThePersonsNeedsStatus = getCriminogenicNeedsStatus(taskListResponseData.criminogenicNeeds)
+      val addAdditionalSupportNeedsStatus = getAdditionalSupportNeedsStatus(taskListResponseData.additionalSupportNeeds)
+      val addAdditionalInformationStatus = getAdditionalInformationStatus(taskListResponseData.referral, taskListResponseData.offenceSentence)
+      val selectAnAreaForReferralStatus = getCommunityServiceProviderStatus(taskListResponseData.communityServiceProvider)
+      val contactDetailsStatus = getContactDetailsStatus(communityManager, taskListResponseData.probationPractitionerDetails)
       val canStartCheckAnswers = listOf(
         confirmPersonalDetailsStatus,
         checkRiskInformationStatus,
@@ -58,7 +51,7 @@ data class TaskListStatusResponseDto(
       }
 
       return TaskListStatusResponseDto(
-        RefereeNameDto(firstName = person.firstName, lastName = person.lastName),
+        RefereeNameDto(firstName = taskListResponseData.person.firstName, lastName = taskListResponseData.person.lastName),
         confirmPersonalDetailsStatus,
         checkRiskInformationStatus,
         selectThePersonsNeedsStatus,
