@@ -15,8 +15,6 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question_group (
     title TEXT NOT NULL,
     description TEXT,
     order_number INTEGER NOT NULL,
-    CONSTRAINT fk_reference_dtt_question_group_version
-        FOREIGN KEY (version_id) REFERENCES reference_dtt_version(id) ON DELETE RESTRICT,
     CONSTRAINT chk_reference_dtt_question_group_order_number
         CHECK (order_number >= 1),
     CONSTRAINT uk_reference_dtt_question_group_version_order
@@ -39,8 +37,6 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question (
     order_number INTEGER NOT NULL,
     answer_type TEXT NOT NULL,
     required BOOLEAN NOT NULL,
-    CONSTRAINT fk_reference_dtt_question_group
-        FOREIGN KEY (group_id) REFERENCES reference_dtt_question_group(id) ON DELETE RESTRICT,
     CONSTRAINT chk_reference_dtt_question_answer_type
         CHECK (answer_type IN ('CHOICE', 'FREE_TEXT')),
     CONSTRAINT chk_reference_dtt_question_order_number
@@ -74,8 +70,6 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question_possible_answer (
     question_id UUID NOT NULL,
     value TEXT NOT NULL,
     order_number INTEGER NOT NULL,
-    CONSTRAINT fk_reference_dtt_question_possible_answer_question
-        FOREIGN KEY (question_id) REFERENCES reference_dtt_question(id) ON DELETE RESTRICT,
     CONSTRAINT chk_reference_dtt_question_possible_answer_order_number
         CHECK (order_number >= 1),
     CONSTRAINT uk_reference_dtt_question_possible_answer_question_order
@@ -95,10 +89,6 @@ CREATE TABLE IF NOT EXISTS reference_dtt_answer_score (
     possible_answer_id UUID NOT NULL,
     answer_area_id UUID NOT NULL,
     points INTEGER NOT NULL,
-    CONSTRAINT fk_reference_dtt_answer_score_possible_answer
-        FOREIGN KEY (possible_answer_id) REFERENCES reference_dtt_question_possible_answer(id) ON DELETE RESTRICT,
-    CONSTRAINT fk_reference_dtt_answer_score_answer_area
-        FOREIGN KEY (answer_area_id) REFERENCES reference_dtt_answer_area(id) ON DELETE RESTRICT,
     CONSTRAINT uk_reference_dtt_answer_score_possible_answer
         UNIQUE (possible_answer_id)
 );
@@ -115,10 +105,6 @@ CREATE TABLE IF NOT EXISTS dtt_submission (
     version_id UUID NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_by TEXT NOT NULL,
-    CONSTRAINT fk_dtt_submission_referral
-        FOREIGN KEY (referral_id) REFERENCES referral(id) ON DELETE CASCADE,
-    CONSTRAINT fk_dtt_submission_version
-        FOREIGN KEY (version_id) REFERENCES reference_dtt_version(id) ON DELETE RESTRICT
 );
 
 COMMENT ON TABLE dtt_submission IS 'One completed submission of the Distance Travelled Tool';
@@ -132,12 +118,6 @@ CREATE TABLE IF NOT EXISTS dtt_submitted_multiple_choice_answer (
     id UUID NOT NULL PRIMARY KEY,
     submission_id UUID NOT NULL,
     possible_answer_id UUID NOT NULL,
-    CONSTRAINT fk_dtt_submitted_multiple_choice_answer_submission
-        FOREIGN KEY (submission_id) REFERENCES dtt_submission(id) ON DELETE CASCADE,
-    CONSTRAINT fk_dtt_submitted_multiple_choice_answer_question
-        FOREIGN KEY (question_id) REFERENCES reference_dtt_question(id) ON DELETE RESTRICT,
-    CONSTRAINT fk_dtt_submitted_multiple_choice_answer_possible_answer
-        FOREIGN KEY (possible_answer_id) REFERENCES reference_dtt_question_possible_answer(id) ON DELETE RESTRICT,
     CONSTRAINT uk_dtt_submitted_multiple_choice_answer_submission_question
         UNIQUE (submission_id, question_id)
 );
@@ -153,10 +133,6 @@ CREATE TABLE IF NOT EXISTS dtt_submitted_free_text_answer (
     submission_id UUID NOT NULL,
     question_id UUID NOT NULL,
     free_text TEXT NOT NULL,
-    CONSTRAINT fk_dtt_submitted_free_text_answer_submission
-        FOREIGN KEY (submission_id) REFERENCES dtt_submission(id) ON DELETE CASCADE,
-    CONSTRAINT fk_dtt_submitted_free_text_answer_question
-        FOREIGN KEY (question_id) REFERENCES reference_dtt_question(id) ON DELETE RESTRICT,
     CONSTRAINT uk_dtt_submitted_free_text_answer_submission_question
         UNIQUE (submission_id, question_id)
 );
@@ -171,10 +147,6 @@ CREATE TABLE IF NOT EXISTS dtt_submission_score (
     id UUID NOT NULL PRIMARY KEY,
     submission_id UUID NOT NULL,
     answer_area_id UUID NOT NULL,
-    CONSTRAINT fk_dtt_submission_score_submission
-        FOREIGN KEY (submission_id) REFERENCES dtt_submission(id) ON DELETE CASCADE,
-    CONSTRAINT fk_dtt_submission_score_answer_area
-        FOREIGN KEY (answer_area_id) REFERENCES reference_dtt_answer_area(id) ON DELETE RESTRICT,
     CONSTRAINT uk_dtt_submission_score_answer_area
         UNIQUE (submission_id, answer_area_id)
 );
