@@ -4402,6 +4402,13 @@
             "format": "uuid",
             "type": "string"
           },
+          "noteType": {
+            "enum": [
+              "CASE_NOTE",
+              "NON_CONTACT_SESSION"
+            ],
+            "type": "string"
+          },
           "title": {
             "type": "string"
           }
@@ -4412,6 +4419,7 @@
           "details",
           "detailsTruncated",
           "id",
+          "noteType",
           "title"
         ],
         "type": "object"
