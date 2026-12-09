@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS dtt_submission (
     referral_id UUID NOT NULL,
     version_id UUID NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    created_by TEXT NOT NULL,
+    created_by TEXT NOT NULL
 );
 
 COMMENT ON TABLE dtt_submission IS 'One completed submission of the Distance Travelled Tool';
@@ -115,15 +115,12 @@ COMMENT ON COLUMN dtt_submission.created_by IS 'Username that submitted the DTT'
 CREATE TABLE IF NOT EXISTS dtt_submitted_multiple_choice_answer (
     id UUID NOT NULL PRIMARY KEY,
     submission_id UUID NOT NULL,
-    possible_answer_id UUID NOT NULL,
-    CONSTRAINT uk_dtt_submitted_multiple_choice_answer_submission_question
-        UNIQUE (submission_id, question_id)
+    possible_answer_id UUID NOT NULL
 );
 
 COMMENT ON TABLE dtt_submitted_multiple_choice_answer IS 'An answer to a multiple-choice question submitted for a DTT question';
 COMMENT ON COLUMN dtt_submitted_multiple_choice_answer.id IS 'Unique identifier for the submitted multiple-choice answer';
 COMMENT ON COLUMN dtt_submitted_multiple_choice_answer.submission_id IS 'Foreign key reference to dtt_submission.id';
-COMMENT ON COLUMN dtt_submitted_multiple_choice_answer.question_id IS 'Foreign key reference to reference_dtt_question.id';
 COMMENT ON COLUMN dtt_submitted_multiple_choice_answer.possible_answer_id IS 'Foreign key reference to reference_dtt_question_possible_answer.id';
 
 CREATE TABLE IF NOT EXISTS dtt_submitted_free_text_answer (
@@ -153,4 +150,3 @@ COMMENT ON TABLE dtt_submission_score IS 'Point totals for each answer area in a
 COMMENT ON COLUMN dtt_submission_score.id IS 'Unique identifier for the DTT submission score';
 COMMENT ON COLUMN dtt_submission_score.submission_id IS 'Foreign key reference to dtt_submission.id';
 COMMENT ON COLUMN dtt_submission_score.answer_area_id IS 'Foreign key reference to reference_dtt_answer_area.id';
-COMMENT ON COLUMN dtt_submission_score.total IS 'Immutable point total for the answer area';
