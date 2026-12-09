@@ -249,15 +249,8 @@ class DraftReferralService(
     val communityManager = getCommunityManagerFromNDelius(referralId)
 
     return TaskListStatusResponseDto.from(
-      data.referral,
-      data.person,
-      data.additionalSupportNeeds,
-      data.riskInformation,
-      data.criminogenicNeeds,
-      data.communityServiceProvider,
+      data,
       communityManager,
-      data.probationPractitionerDetails,
-      data.offenceSentence,
     )
   }
 
