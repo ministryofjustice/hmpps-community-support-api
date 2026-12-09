@@ -5,9 +5,9 @@ CREATE TABLE IF NOT EXISTS reference_dtt_version (
     active_from DATE NOT NULL
 );
 
-COMMENT ON TABLE reference_dtt_version IS 'Published versions of the Distance Travelled Tool';
+COMMENT ON TABLE reference_dtt_version IS 'Version of the Distance Travelled Tool ';
 COMMENT ON COLUMN reference_dtt_version.id IS 'Unique identifier for the DTT version';
-COMMENT ON COLUMN reference_dtt_version.active_from IS 'Date from which this DTT version can be selected';
+COMMENT ON COLUMN reference_dtt_version.active_from IS 'Date from which this DTT version was active';
 
 CREATE TABLE IF NOT EXISTS reference_dtt_question_group (
     id UUID NOT NULL PRIMARY KEY,
@@ -21,12 +21,12 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question_group (
         UNIQUE (version_id, order_number)
 );
 
-COMMENT ON TABLE reference_dtt_question_group IS 'Ordered pages or groups of DTT questions';
-COMMENT ON COLUMN reference_dtt_question_group.id IS 'Unique identifier for the DTT group';
+COMMENT ON TABLE reference_dtt_question_group IS 'Groups of DTT questions';
+COMMENT ON COLUMN reference_dtt_question_group.id IS 'Unique identifier for the DTT question group';
 COMMENT ON COLUMN reference_dtt_question_group.version_id IS 'Foreign key reference to reference_dtt_version.id';
 COMMENT ON COLUMN reference_dtt_question_group.title IS 'Title shown for the DTT group';
 COMMENT ON COLUMN reference_dtt_question_group.description IS 'Optional description shown for the DTT group';
-COMMENT ON COLUMN reference_dtt_question_group.order_number IS 'Display position of the group within the DTT version';
+COMMENT ON COLUMN reference_dtt_question_group.order_number IS 'Display position of the question group within the DTT version';
 
 CREATE TABLE IF NOT EXISTS reference_dtt_question (
     id UUID NOT NULL PRIMARY KEY,
@@ -36,7 +36,6 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question (
     error_message TEXT,
     order_number INTEGER NOT NULL,
     answer_type TEXT NOT NULL,
-    required BOOLEAN NOT NULL,
     CONSTRAINT chk_reference_dtt_question_answer_type
         CHECK (answer_type IN ('CHOICE', 'FREE_TEXT')),
     CONSTRAINT chk_reference_dtt_question_order_number
@@ -53,7 +52,6 @@ COMMENT ON COLUMN reference_dtt_question.hint IS 'Optional hint shown alongside 
 COMMENT ON COLUMN reference_dtt_question.error_message IS 'Validation message shown when the question is not answered correctly';
 COMMENT ON COLUMN reference_dtt_question.order_number IS 'Display position of the question within its group';
 COMMENT ON COLUMN reference_dtt_question.answer_type IS 'Answer type: CHOICE or FREE_TEXT';
-COMMENT ON COLUMN reference_dtt_question.required IS 'Whether the question must be answered';
 
 CREATE TABLE IF NOT EXISTS reference_dtt_answer_area (
     id UUID NOT NULL PRIMARY KEY,
@@ -78,10 +76,10 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question_possible_answer (
         UNIQUE (question_id, value)
 );
 
-COMMENT ON TABLE reference_dtt_question_possible_answer IS 'Possible multiple-choice answers for DTT questions';
+COMMENT ON TABLE reference_dtt_question_possible_answer IS 'Possible answer for a multiple-choice DTT question';
 COMMENT ON COLUMN reference_dtt_question_possible_answer.id IS 'Unique identifier for the possible answer';
 COMMENT ON COLUMN reference_dtt_question_possible_answer.question_id IS 'Foreign key reference to reference_dtt_question.id';
-COMMENT ON COLUMN reference_dtt_question_possible_answer.value IS 'Stable stored value for the answer';
+COMMENT ON COLUMN reference_dtt_question_possible_answer.value IS 'Value of the answer';
 COMMENT ON COLUMN reference_dtt_question_possible_answer.order_number IS 'Display position within the question';
 
 CREATE TABLE IF NOT EXISTS reference_dtt_answer_score (
@@ -112,7 +110,7 @@ COMMENT ON COLUMN dtt_submission.id IS 'Unique identifier for the DTT submission
 COMMENT ON COLUMN dtt_submission.referral_id IS 'Foreign key reference to referral.id';
 COMMENT ON COLUMN dtt_submission.version_id IS 'Foreign key reference to reference_dtt_version.id';
 COMMENT ON COLUMN dtt_submission.created_at IS 'Timestamp when the DTT submission was created';
-COMMENT ON COLUMN dtt_submission.created_by IS 'Username or actor identifier that submitted the DTT';
+COMMENT ON COLUMN dtt_submission.created_by IS 'Username that submitted the DTT';
 
 CREATE TABLE IF NOT EXISTS dtt_submitted_multiple_choice_answer (
     id UUID NOT NULL PRIMARY KEY,
@@ -122,7 +120,7 @@ CREATE TABLE IF NOT EXISTS dtt_submitted_multiple_choice_answer (
         UNIQUE (submission_id, question_id)
 );
 
-COMMENT ON TABLE dtt_submitted_multiple_choice_answer IS 'A multiple-choice answer submitted for a DTT question';
+COMMENT ON TABLE dtt_submitted_multiple_choice_answer IS 'An answer to a multiple-choice question submitted for a DTT question';
 COMMENT ON COLUMN dtt_submitted_multiple_choice_answer.id IS 'Unique identifier for the submitted multiple-choice answer';
 COMMENT ON COLUMN dtt_submitted_multiple_choice_answer.submission_id IS 'Foreign key reference to dtt_submission.id';
 COMMENT ON COLUMN dtt_submitted_multiple_choice_answer.question_id IS 'Foreign key reference to reference_dtt_question.id';
@@ -137,7 +135,7 @@ CREATE TABLE IF NOT EXISTS dtt_submitted_free_text_answer (
         UNIQUE (submission_id, question_id)
 );
 
-COMMENT ON TABLE dtt_submitted_free_text_answer IS 'A free-text answer submitted for an optional DTT question';
+COMMENT ON TABLE dtt_submitted_free_text_answer IS 'A free-text answer submitted for a DTT question';
 COMMENT ON COLUMN dtt_submitted_free_text_answer.id IS 'Unique identifier for the submitted free-text answer';
 COMMENT ON COLUMN dtt_submitted_free_text_answer.submission_id IS 'Foreign key reference to dtt_submission.id';
 COMMENT ON COLUMN dtt_submitted_free_text_answer.question_id IS 'Foreign key reference to reference_dtt_question.id';
