@@ -39,10 +39,15 @@ data class ReferenceDttQuestion(
   @Column(name = "answer_type", nullable = false)
   val answerType: String,
 
-  @Column(name = "required", nullable = false)
-  val required: Boolean,
-
   @OneToMany(fetch = FetchType.LAZY)
   @JoinColumn(name = "question_id", insertable = false, updatable = false)
   val possibleAnswers: MutableList<ReferenceDttQuestionPossibleAnswer> = mutableListOf(),
+
+  @OneToMany(fetch = FetchType.LAZY)
+  @JoinColumn(name = "question_id", insertable = false, updatable = false)
+  val submittedMultipleChoiceAnswers: MutableList<DttSubmittedMultipleChoiceAnswer> = mutableListOf(),
+
+  @OneToMany(fetch = FetchType.LAZY)
+  @JoinColumn(name = "question_id", insertable = false, updatable = false)
+  val submittedFreeTextAnswers: MutableList<DttSubmittedFreeTextAnswer> = mutableListOf(),
 )

@@ -23,4 +23,8 @@ data class ReferenceDttVersion(
   @OneToMany(fetch = FetchType.LAZY)
   @JoinColumn(name = "version_id", insertable = false, updatable = false)
   val groups: MutableList<ReferenceDttQuestionGroup> = mutableListOf(),
+
+  @OneToMany(fetch = FetchType.LAZY)
+  @JoinColumn(name = "version_id", insertable = false, updatable = false)
+  val submissions: MutableList<DttSubmission> = mutableListOf(),
 )

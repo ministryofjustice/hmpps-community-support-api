@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question (
     group_id UUID NOT NULL,
     text TEXT NOT NULL,
     hint TEXT,
-    error_message TEXT NOT NULL,
+    error_message TEXT,
     order_number INTEGER NOT NULL,
     answer_type TEXT NOT NULL,
     required BOOLEAN NOT NULL,
@@ -72,7 +72,6 @@ COMMENT ON COLUMN reference_dtt_answer_area.name IS 'Human-readable name of the 
 CREATE TABLE IF NOT EXISTS reference_dtt_question_possible_answer (
     id UUID NOT NULL PRIMARY KEY,
     question_id UUID NOT NULL,
-    label TEXT NOT NULL,
     value TEXT NOT NULL,
     order_number INTEGER NOT NULL,
     CONSTRAINT fk_reference_dtt_question_possible_answer_question
@@ -88,7 +87,6 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question_possible_answer (
 COMMENT ON TABLE reference_dtt_question_possible_answer IS 'Possible multiple-choice answers for DTT questions';
 COMMENT ON COLUMN reference_dtt_question_possible_answer.id IS 'Unique identifier for the possible answer';
 COMMENT ON COLUMN reference_dtt_question_possible_answer.question_id IS 'Foreign key reference to reference_dtt_question.id';
-COMMENT ON COLUMN reference_dtt_question_possible_answer.label IS 'Answer label shown to the user';
 COMMENT ON COLUMN reference_dtt_question_possible_answer.value IS 'Stable stored value for the answer';
 COMMENT ON COLUMN reference_dtt_question_possible_answer.order_number IS 'Display position within the question';
 
@@ -133,7 +131,6 @@ COMMENT ON COLUMN dtt_submission.created_by IS 'Username or actor identifier tha
 CREATE TABLE IF NOT EXISTS dtt_submitted_multiple_choice_answer (
     id UUID NOT NULL PRIMARY KEY,
     submission_id UUID NOT NULL,
-    question_id UUID NOT NULL,
     possible_answer_id UUID NOT NULL,
     CONSTRAINT fk_dtt_submitted_multiple_choice_answer_submission
         FOREIGN KEY (submission_id) REFERENCES dtt_submission(id) ON DELETE CASCADE,
@@ -174,7 +171,6 @@ CREATE TABLE IF NOT EXISTS dtt_submission_score (
     id UUID NOT NULL PRIMARY KEY,
     submission_id UUID NOT NULL,
     answer_area_id UUID NOT NULL,
-    total INTEGER NOT NULL,
     CONSTRAINT fk_dtt_submission_score_submission
         FOREIGN KEY (submission_id) REFERENCES dtt_submission(id) ON DELETE CASCADE,
     CONSTRAINT fk_dtt_submission_score_answer_area

@@ -23,13 +23,6 @@ data class DttSubmittedMultipleChoiceAnswer(
   @JoinColumn(name = "submission_id", insertable = false, updatable = false)
   val submission: DttSubmission? = null,
 
-  @Column(name = "question_id", nullable = false)
-  val questionId: UUID,
-
-  @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "question_id", insertable = false, updatable = false)
-  val question: ReferenceDttQuestion? = null,
-
   @Column(name = "possible_answer_id", nullable = false)
   val possibleAnswerId: UUID,
 

@@ -29,7 +29,4 @@ data class DttSubmissionScore(
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "answer_area_id", insertable = false, updatable = false)
   val answerArea: ReferenceDttAnswerArea? = null,
-
-  @Column(name = "total", nullable = false)
-  val total: Int,
 )

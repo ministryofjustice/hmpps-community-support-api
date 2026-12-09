@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType
 import jakarta.persistence.Id
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
+import jakarta.persistence.OneToMany
 import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
 import java.util.UUID
@@ -24,9 +25,6 @@ data class ReferenceDttQuestionPossibleAnswer(
   @JoinColumn(name = "question_id", insertable = false, updatable = false)
   val question: ReferenceDttQuestion? = null,
 
-  @Column(name = "label", nullable = false)
-  val label: String,
-
   @Column(name = "value", nullable = false)
   val value: String,
 
@@ -35,4 +33,8 @@ data class ReferenceDttQuestionPossibleAnswer(
 
   @OneToOne(mappedBy = "possibleAnswer", fetch = FetchType.LAZY)
   val answerScore: ReferenceDttAnswerScore? = null,
+
+  @OneToMany(fetch = FetchType.LAZY)
+  @JoinColumn(name = "possible_answer_id", insertable = false, updatable = false)
+  val submittedAnswers: MutableList<DttSubmittedMultipleChoiceAnswer> = mutableListOf(),
 )
