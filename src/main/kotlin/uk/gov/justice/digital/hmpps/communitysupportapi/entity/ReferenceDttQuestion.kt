@@ -26,10 +26,10 @@ data class ReferenceDttQuestion(
 
   @Column(name = "text", nullable = false)
   val text: String,
-  
+
   @Column(name = "hint")
   val hint: String? = null,
-  
+
   @Column(name = "error_message")
   val errorMessage: String,
 

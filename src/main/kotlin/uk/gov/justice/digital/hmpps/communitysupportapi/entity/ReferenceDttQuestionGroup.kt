@@ -26,10 +26,10 @@ data class ReferenceDttQuestionGroup(
 
   @Column(name = "title", nullable = false)
   val title: String,
-  
+
   @Column(name = "description")
   val description: String?,
-  
+
   @Column(name = "order_number", nullable = false)
   val orderNumber: Int,
 
