@@ -3226,7 +3226,34 @@
         ],
         "type": "object"
       },
-      "OffenceSentenceDto": {
+      "OffenceSentenceInfoBffResponseDto": {
+        "properties": {
+          "crn": {
+            "type": "string"
+          },
+          "dateOfBirth": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "offenceSentenceInfo": {
+            "$ref": "#/components/schemas/OffenceSentenceInfoBffResponseDtoInfo"
+          }
+        },
+        "required": [
+          "crn",
+          "dateOfBirth",
+          "firstName",
+          "lastName",
+          "offenceSentenceInfo"
+        ],
+        "type": "object"
+      },
+      "OffenceSentenceInfoBffResponseDtoInfo": {
         "properties": {
           "expectedReleaseDate": {
             "format": "date",
@@ -3271,35 +3298,14 @@
               "string",
               "null"
             ]
+          },
+          "sentenceId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "type": "object"
-      },
-      "OffenceSentenceInfoBffResponseDto": {
-        "properties": {
-          "crn": {
-            "type": "string"
-          },
-          "dateOfBirth": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          },
-          "offenceSentenceInfo": {
-            "$ref": "#/components/schemas/OffenceSentenceDto"
-          }
-        },
-        "required": [
-          "crn",
-          "dateOfBirth",
-          "firstName",
-          "lastName",
-          "offenceSentenceInfo"
-        ],
         "type": "object"
       },
       "PageResponseReferralNoteOrNonContactSessionDto": {
@@ -4243,6 +4249,16 @@
             "format": "uuid",
             "type": "string"
           },
+          "offenceSentenceInfo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OffenceSentenceInfoBffResponseDtoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "personDetailsTableData": {
             "$ref": "#/components/schemas/PersonDetailsTableDataDto"
           },
@@ -4478,6 +4494,17 @@
         ],
         "type": "object"
       },
+      "SelectSentenceRequest": {
+        "properties": {
+          "sentenceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentenceId"
+        ],
+        "type": "object"
+      },
       "SelectionDto": {
         "discriminator": {
           "propertyName": "selected"
@@ -4490,6 +4517,62 @@
         "required": [
           "selected"
         ]
+      },
+      "SentenceCandidateDto": {
+        "properties": {
+          "offence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offenceSubCategory": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentenceEndDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentenceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentenceId"
+        ],
+        "type": "object"
+      },
+      "SentenceCandidatesDto": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SentenceCandidateDto"
+            },
+            "type": "array"
+          },
+          "selectedSentenceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "type": "object"
       },
       "ServiceDaysPageDto": {
         "properties": {
@@ -5084,6 +5167,12 @@
               "string",
               "null"
             ]
+          },
+          "sentenceId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -5659,6 +5748,14 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "sentenceId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5718,6 +5815,38 @@
           }
         },
         "summary": "Get Probation Practitioner details for a draft referral",
+        "tags": [
+          "draft-referral-controller"
+        ]
+      }
+    },
+    "/bff/draft-referral/{referralId}/sentences": {
+      "get": {
+        "operationId": "getSentenceCandidates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "referralId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentenceCandidatesDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get possible sentences for a draft referral",
         "tags": [
           "draft-referral-controller"
         ]
@@ -8060,6 +8189,48 @@
           }
         },
         "summary": "Save the Probation Practitioner details for a Draft Referral",
+        "tags": [
+          "draft-referral-controller"
+        ]
+      }
+    },
+    "/draft-referral/{referralId}/sentence": {
+      "patch": {
+        "operationId": "selectSentence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "referralId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectSentenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffenceSentenceInfoBffResponseDto"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Select a sentence for a draft referral",
         "tags": [
           "draft-referral-controller"
         ]
