@@ -255,7 +255,7 @@ class DraftReferralService(
   }
 
   fun getOffenceSentenceDetails(referralId: UUID, sentenceId: String? = null): OffenceSentenceInfoBffResponseDto {
-    val (_, person) = draftReferralDataFetcher.getReferralData(referralId)
+    val (referral, person) = draftReferralDataFetcher.getReferralData(referralId)
 
     val crn = getCrnForSentence(person)
       ?: throw ValidationException("Cannot retrieve offence sentence details for a person identified by prison number")
@@ -288,10 +288,7 @@ class DraftReferralService(
   }
 
   fun getSentenceCandidates(referralId: UUID): SentenceCandidatesDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
+    val (_, person) = draftReferralDataFetcher.getReferralData(referralId)
     val crn = getCrnForSentence(person) ?: throw ValidationException("No CRN available for referral $referralId")
     return SentenceCandidatesDto(
       candidates = nDeliusService.getOffenceAndSentenceByCrn(crn).sortedBy { it.eventId }.map(SentenceCandidateDto::from),
@@ -301,11 +298,8 @@ class DraftReferralService(
 
   @Transactional
   fun selectSentence(referralId: UUID, userId: UUID, sentenceId: String): OffenceSentenceInfoBffResponseDto {
-    val referral = referralRepository.findById(referralId)
-      .orElseThrow { NotFoundException("Referral not found for id $referralId") }
+    val (referral, person) = draftReferralDataFetcher.getReferralData(referralId)
     if (referral.submittedEvent != null) throw ValidationException("Cannot change sentence for a submitted referral")
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral $referralId") }
     val crn = getCrnForSentence(person) ?: throw ValidationException("No CRN available for referral $referralId")
     val selectedId = sentenceId.toLongOrNull() ?: throw ValidationException("Invalid sentence identifier")
     val existing = referralOffenceSentenceRepository.findByReferralId(referralId)
