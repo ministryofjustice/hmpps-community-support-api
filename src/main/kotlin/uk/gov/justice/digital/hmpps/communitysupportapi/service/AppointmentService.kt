@@ -361,7 +361,7 @@ class AppointmentService(
   }
 
   /**
-   * Returns ICS appointment session details by a referral.
+   * Returns probation offices and appointment session details by a referral.
    */
   @Transactional(readOnly = true)
   fun getIcsFeedbackHowSessionTookPlace(caseReference: String, icsId: UUID): IcsFeedbackHowSessionTookPlaceBffDto {
