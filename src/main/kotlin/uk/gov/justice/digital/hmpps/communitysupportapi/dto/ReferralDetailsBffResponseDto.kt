@@ -2,6 +2,7 @@ package uk.gov.justice.digital.hmpps.communitysupportapi.dto
 
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Referral
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralUserAssignment
 import uk.gov.justice.digital.hmpps.communitysupportapi.mapper.toCaseWorkerDto
 import java.time.OffsetDateTime
@@ -21,9 +22,10 @@ data class ReferralDetailsBffResponseDto(
   val withdrawReferral: Boolean,
   val withdrawalCreationDate: OffsetDateTime?,
   val withdrawnBySameUser: Boolean?,
+  val offenceSentenceInfo: OffenceSentenceInfoBffResponseDtoInfo? = null,
 ) {
   companion object {
-    fun from(referral: Referral, person: Person, referralAssignments: List<ReferralUserAssignment>, withdrawReferral: Boolean, withdrawalCreationDate: OffsetDateTime?, withdrawnBySameUser: Boolean?): ReferralDetailsBffResponseDto = ReferralDetailsBffResponseDto(
+    fun from(referral: Referral, person: Person, referralAssignments: List<ReferralUserAssignment>, withdrawReferral: Boolean, withdrawalCreationDate: OffsetDateTime?, withdrawnBySameUser: Boolean?, offenceSentence: ReferralOffenceSentence? = null): ReferralDetailsBffResponseDto = ReferralDetailsBffResponseDto(
       id = referral.id,
       referenceNumber = referral.referenceNumber,
       createdDate = referral.createdAt,
@@ -37,6 +39,7 @@ data class ReferralDetailsBffResponseDto(
       withdrawReferral = withdrawReferral,
       withdrawalCreationDate = withdrawalCreationDate,
       withdrawnBySameUser = withdrawnBySameUser,
+      offenceSentenceInfo = offenceSentence?.let { OffenceSentenceInfoBffResponseDtoInfo.from(it) },
     )
   }
 

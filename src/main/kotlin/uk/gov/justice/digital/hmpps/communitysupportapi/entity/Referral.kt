@@ -5,6 +5,7 @@ import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.OneToMany
+import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
 import org.springframework.data.annotation.CreatedDate
 import java.time.OffsetDateTime
@@ -52,6 +53,9 @@ class Referral(
 
   @Column(name = "additonal_information_for_delivery_partner", nullable = true)
   var additionalInformationForTheDeliveryPartner: String? = null,
+
+  @OneToOne(mappedBy = "referral", cascade = [CascadeType.ALL])
+  val offenceSentence: ReferralOffenceSentence? = null,
 
   @OneToMany(mappedBy = "referral", cascade = [CascadeType.PERSIST, CascadeType.MERGE], orphanRemoval = true)
   val referralEvents: MutableList<ReferralEvent> = mutableListOf(),

@@ -2,11 +2,11 @@ package uk.gov.justice.digital.hmpps.communitysupportapi.dto
 
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.arns.ArnsRiskDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.arns.CommunitySupportRiskDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.OffenceSentenceDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.PersonAdditionalSupportNeeds
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Referral
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralCriminogenicNeeds
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.Disability
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.PersonAggregate
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.PersonDetailsAndCircumstances
@@ -54,7 +54,7 @@ data class CheckDraftReferralDetailsBffResponseDto(
       personAdditionalSupportNeeds: PersonAdditionalSupportNeeds,
       personNeeds: ReferralCriminogenicNeeds,
       area: String,
-      offenceSentenceInfo: OffenceSentenceDto,
+      offenceSentenceInfo: ReferralOffenceSentence,
       ppDetails: ProbationPractitionerDetailsBffResponseDto?,
     ): CheckDraftReferralDetailsBffResponseDto = CheckDraftReferralDetailsBffResponseDto(
       id = referral.id,
@@ -263,7 +263,7 @@ data class CheckDraftReferralDetailsBffResponseDto(
     val anythingElse: String? = null,
   ) {
     companion object {
-      fun from(referral: Referral, offenceSentenceInfo: OffenceSentenceDto): DraftAdditionalReferralInformationTableDataDto = DraftAdditionalReferralInformationTableDataDto(
+      fun from(referral: Referral, offenceSentenceInfo: ReferralOffenceSentence): DraftAdditionalReferralInformationTableDataDto = DraftAdditionalReferralInformationTableDataDto(
         serviceCompletionDate = referral.targetServiceCompletionDate,
         serviceCompletionDateReason = referral.targetServiceCompletionDateReason,
         serviceDays = referral.serviceDays,
