@@ -378,7 +378,7 @@ class AppointmentController(
     appointmentService.getIcsFeedbackAppointmentSummary(caseReference, request.icsId),
   )
 
-  @Operation(summary = "Get probationOffices for the ICS feedback how-session-took-place page")
+  @Operation(summary = "Get probation offices for the ICS feedback how-session-took-place page")
   @ApiResponses(
     value = [
       ApiResponse(
