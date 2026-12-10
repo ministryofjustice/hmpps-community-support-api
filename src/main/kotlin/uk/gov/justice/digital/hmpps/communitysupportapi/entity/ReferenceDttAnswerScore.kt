@@ -31,6 +31,6 @@ data class ReferenceDttAnswerScore(
   @JoinColumn(name = "answer_area_id", insertable = false, updatable = false)
   val answerArea: ReferenceDttAnswerArea? = null,
 
-  @Column(name = "points", nullable = false)
-  val points: Int,
+  @Column(name = "point_value", nullable = false)
+  val point_value: Int,
 )

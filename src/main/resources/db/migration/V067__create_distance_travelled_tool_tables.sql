@@ -36,8 +36,6 @@ CREATE TABLE IF NOT EXISTS reference_dtt_question (
     error_message TEXT,
     order_number INTEGER NOT NULL,
     answer_type TEXT NOT NULL,
-    CONSTRAINT chk_reference_dtt_question_answer_type
-        CHECK (answer_type IN ('CHOICE', 'FREE_TEXT')),
     CONSTRAINT chk_reference_dtt_question_order_number
         CHECK (order_number >= 1),
     CONSTRAINT uk_reference_dtt_question_group_order
