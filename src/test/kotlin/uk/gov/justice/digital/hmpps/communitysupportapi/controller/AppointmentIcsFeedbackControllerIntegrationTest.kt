@@ -19,6 +19,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CaseWorkerSummaryDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowSessionTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.RecordSessionRequest
@@ -29,6 +30,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SessionNotHappenReas
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SessionNotHappenReasonRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ActorType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.AppointmentDeliveryMethod
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.AppointmentType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Referral
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralEventType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralUser
@@ -36,6 +38,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.integration.AppointmentT
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.AppointmentStatusHistoryType
+import uk.gov.justice.digital.hmpps.communitysupportapi.model.ProbationOffice
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentIcsFeedbackRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentIcsRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentStatusHistoryRepository
@@ -1049,6 +1052,81 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
           assertThat(body.nextStepsPlannedForNextSession).isEqualTo("Review housing options")
           assertThat(body.nextStepsActionsBeforeNextSession).isEqualTo("Contact housing officer")
         }
+    }
+  }
+
+  @Nested
+  @DisplayName("GET /bff/ics-feedback/{caseReference}/ics/{icsId}/how-session-took-place")
+  inner class GetHowSessionTookPlaceEndpoint {
+    private fun path(
+      caseReference: String = referralCaseReference,
+      icsId: String = UUID.randomUUID().toString(),
+    ) = "/bff/ics-feedback/$caseReference/ics/$icsId/how-session-took-place"
+
+    @Test
+    fun `should return 401 unauthorized when no token provided`() {
+      assertUnauthorized(GET, path())
+    }
+
+    @Test
+    fun `should return 403 forbidden when no roles provided`() {
+      assertForbiddenNoRole(GET, path())
+    }
+
+    @Test
+    fun `should return 403 forbidden when wrong role provided`() {
+      assertForbiddenWrongRole(GET, path())
+    }
+
+    @Test
+    fun `should return 400 when appointment ID is invalid`() {
+      assertBadRequest(GET, path(icsId = "invalid"))
+    }
+
+    @Test
+    fun `should return 404 when referral does not exist`() {
+      assertNotFound(GET, path(caseReference = UUID.randomUUID().toString(), icsId = createIcsAppointmentId().toString()))
+    }
+
+    @Test
+    fun `should return 404 when ICS appointment does not exist`() {
+      assertNotFound(GET, path())
+    }
+
+    @Test
+    fun `should return 404 when ICS appointment belongs to a different referral`() {
+      val icsId = createIcsAppointmentId()
+      val otherPerson = referralHelper.createPerson(firstName = "Sam", lastName = "Jones", identifier = "X654322")
+      val otherReferral = referralHelper.createReferral(otherPerson, referenceNumber = "AB1235CD", submittedBy = testUser)
+
+      assertNotFound(GET, path(caseReference = otherReferral.referenceNumber!!, icsId = icsId.toString()))
+    }
+
+    @Test
+    fun `should return appointment type and sorted probation offices`() {
+      val icsId = createIcsAppointmentId()
+
+      val body = webTestClient.get()
+        .uri(path(icsId = icsId.toString()))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsFeedbackHowSessionTookPlaceBffDto>()
+        .returnResult().responseBody!!
+
+      assertThat(body.appointmentType).isEqualTo(AppointmentType.ICS)
+      assertThat(body.probationOffices).hasSize(130)
+      assertThat(body.probationOffices.map { it.name }).isEqualTo(body.probationOffices.map { it.name }.sorted())
+      assertThat(body.probationOffices).contains(
+        ProbationOffice(
+          probationOfficeId = 5,
+          name = "Leicestershire: Coalville Probation Office",
+          address = "Probation Office, 27 London Road, Coalville, Leicestershire, LE67 3JB",
+          probationRegionId = "F",
+          govUkUrl = "https://www.gov.uk/guidance/leicestershire-coalville-probation-office",
+          deliusCRSLocationId = "CRS0086",
+        ),
+      )
     }
   }
 
