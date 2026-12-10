@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AdditionalInformationForTheDeliveryPartnerBffResponseDto
@@ -23,7 +24,9 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.NeedsInterpreterBffR
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.OffenceSentenceInfoBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ProbationPractitionerDetailsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralCriminogenicNeedsDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectSentenceRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectionDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SentenceCandidatesDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ServiceDaysPageDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ServiceEndDatePageDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.TaskListStatusResponseDto
@@ -432,9 +435,24 @@ class DraftReferralController(
   @GetMapping("/bff/draft-referral/{referralId}/offence-sentence")
   fun getOffenceSentenceDetails(
     @PathVariable referralId: UUID,
+    @RequestParam(required = false) sentenceId: String?,
   ): ResponseEntity<OffenceSentenceInfoBffResponseDto> = ResponseEntity.ok(
-    draftReferralService.getOffenceSentenceDetails(referralId),
+    draftReferralService.getOffenceSentenceDetails(referralId, sentenceId),
   )
+
+  @Operation(summary = "Get possible sentences for a draft referral")
+  @GetMapping("/bff/draft-referral/{referralId}/sentences")
+  fun getSentenceCandidates(@PathVariable referralId: UUID): ResponseEntity<SentenceCandidatesDto> = ResponseEntity.ok(draftReferralService.getSentenceCandidates(referralId))
+
+  @Operation(summary = "Select a sentence for a draft referral")
+  @PatchMapping("/draft-referral/{referralId}/sentence")
+  fun selectSentence(
+    @PathVariable referralId: UUID,
+    @RequestBody request: SelectSentenceRequest,
+  ): ResponseEntity<OffenceSentenceInfoBffResponseDto> {
+    val user = userMapper.fromToken(authenticationHolder)
+    return ResponseEntity.ok(draftReferralService.selectSentence(referralId, user.id, request.sentenceId))
+  }
 
   @Operation(summary = "Get additional information for the delivery partner for a draft referral")
   @ApiResponses(
