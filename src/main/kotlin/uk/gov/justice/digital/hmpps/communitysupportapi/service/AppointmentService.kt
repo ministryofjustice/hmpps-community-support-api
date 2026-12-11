@@ -18,6 +18,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDt
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowSessionTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
@@ -45,6 +46,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundExcept
 import uk.gov.justice.digital.hmpps.communitysupportapi.factory.ReferralEventFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.AppointmentStatusHistoryType
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.PersonIdentifier
+import uk.gov.justice.digital.hmpps.communitysupportapi.model.ProbationOffice
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.ProbationOfficeSummary
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.getAppointmentStatusHistoryType
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentDeliveryRepository
@@ -356,6 +358,21 @@ class AppointmentService(
     val appointmentHistory = getLatestCreatedIcsAppointmentHistory(referral)
 
     return IcsFeedbackSessionDto.from(personName, appointmentHistory)
+  }
+
+  /**
+   * Returns probation offices and appointment session details by a referral.
+   */
+  @Transactional(readOnly = true)
+  fun getIcsFeedbackHowSessionTookPlace(caseReference: String, icsId: UUID): IcsFeedbackHowSessionTookPlaceBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val appointment = getIcsAppointmentHistoryForReferral(referral, icsId)
+
+    val probationOffices: List<ProbationOffice> = referenceDataService.getProbationOffices()
+    return IcsFeedbackHowSessionTookPlaceBffDto(
+      appointmentType = appointment.appointment.type,
+      probationOffices = probationOffices,
+    )
   }
 
   /**

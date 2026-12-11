@@ -31,6 +31,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAppointme
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowSessionTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowTheyTriedToContactThePersonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalNeedsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
@@ -376,6 +377,32 @@ class AppointmentController(
   ): ResponseEntity<IcsFeedbackDidSessionTakePlaceBffDto> = ResponseEntity.ok(
     appointmentService.getIcsFeedbackAppointmentSummary(caseReference, request.icsId),
   )
+
+  @Operation(summary = "Get probation offices for the ICS feedback how-session-took-place page")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Get ICS feedback how session took place details",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = IcsFeedbackHowSessionTookPlaceBffDto::class))],
+      ),
+      ApiResponse(
+        responseCode = "404",
+        description = "ICS feedback how session took place details not found",
+        content = [Content(mediaType = "application/json")],
+      ),
+    ],
+  )
+  @GetMapping("/bff/ics-feedback/{caseReference}/ics/{icsId}/how-session-took-place")
+  fun getIcsFeedbackHowSessionTookPlace(
+    @PathVariable caseReference: String,
+    @PathVariable icsId: UUID,
+  ): ResponseEntity<IcsFeedbackHowSessionTookPlaceBffDto> {
+    log.info("GET /bff/ics-feedback/{}/ics/{}/how-session-took-place", caseReference, icsId)
+    return ResponseEntity.ok(
+      appointmentService.getIcsFeedbackHowSessionTookPlace(caseReference, icsId),
+    )
+  }
 
   @Operation(summary = "Get referral first name, appointment date and time for the ICS feedback attendance page")
   @ApiResponses(
