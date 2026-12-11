@@ -11,7 +11,7 @@ data class CaseNoteBffResponseDto(
   companion object {
     fun from(note: ReferralNote, author: UserDto, caseIdentifier: String, pathways: List<String>): CaseNoteBffResponseDto = CaseNoteBffResponseDto(
       pageTitle = "Case note details",
-      heading = "Case note",
+      heading = "Case note details",
       backLink = GovukFrontendBackLink(href = "/referral/$caseIdentifier/notes"),
       summaryList = noteDetailsSummaryList(
         type = "Case note",
