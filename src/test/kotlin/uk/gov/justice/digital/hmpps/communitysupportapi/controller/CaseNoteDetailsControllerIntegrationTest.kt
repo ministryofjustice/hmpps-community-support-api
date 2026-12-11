@@ -6,6 +6,8 @@ import com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.GET
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -104,6 +106,79 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
 
     userRepository.findByHmppsAuthUsernameIgnoreCase("new.author@example.com")?.fullName shouldBe "New Author"
     wireMockServer.verify(1, getRequestedFor(urlEqualTo("/users/new.author@example.com")))
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [true, false])
+  fun `hides email row for a Delius author regardless of notification and viewer roles`(shouldNotify: Boolean) {
+    val referral = referralHelper.createReferral()
+    val username = "probation.author.$shouldNotify"
+    referralHelper.ensureReferralUser(
+      hmppsAuthId = "probation-author-$shouldNotify",
+      username = username,
+      fullName = "Probation Author",
+      authSource = "DeLiUs",
+    )
+    val note = notesRepository.save(
+      ReferralNotesFactory().withReferralId(referral.id).withCreatedBy(username).withShouldNotify(shouldNotify).create(),
+    )
+
+    listOf(listOf("ROLE_IPB_FRONTEND_RW"), listOf("ROLE_IPB_FRONTEND_RW", "ROLE_PROBATION")).forEach { roles ->
+      webTestClient.get()
+        .uri(path(referral.referenceNumber!!, note.id))
+        .headers(setAuthorisation(roles = roles))
+        .exchange()
+        .expectStatus().isOk
+        .expectBody()
+        .jsonPath("$.summaryList.rows.length()").isEqualTo(5)
+        .jsonPath("$.summaryList.rows[2].value.text").isEqualTo("Probation Author")
+        .jsonPath("$.summaryList.rows[4].key.text").isEqualTo("Case note details")
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [true, false])
+  fun `shows email row for an auth author regardless of viewer probation role`(shouldNotify: Boolean) {
+    val referral = referralHelper.createReferral()
+    val username = "auth.author.$shouldNotify"
+    referralHelper.ensureReferralUser(hmppsAuthId = "auth-author-$shouldNotify", username = username, fullName = "Auth Author")
+    val note = notesRepository.save(
+      ReferralNotesFactory().withReferralId(referral.id).withCreatedBy(username).withShouldNotify(shouldNotify).create(),
+    )
+
+    listOf(listOf("ROLE_IPB_FRONTEND_RW"), listOf("ROLE_IPB_FRONTEND_RW", "ROLE_PROBATION")).forEach { roles ->
+      webTestClient.get()
+        .uri(path(referral.referenceNumber!!, note.id))
+        .headers(setAuthorisation(roles = roles))
+        .exchange()
+        .expectStatus().isOk
+        .expectBody()
+        .jsonPath("$.summaryList.rows.length()").isEqualTo(6)
+        .jsonPath("$.summaryList.rows[5].key.text").isEqualTo("Email sent to probation practicioner")
+        .jsonPath("$.summaryList.rows[5].value.text").isEqualTo(if (shouldNotify) "Yes" else "No")
+    }
+  }
+
+  @Test
+  fun `hides email row for a Delius author resolved from Manage Users`() {
+    val referral = referralHelper.createReferral()
+    stubAuthor("new.delius.author", 200, "delius")
+    val note = notesRepository.save(
+      ReferralNotesFactory().withReferralId(referral.id).withCreatedBy("new.delius.author").create(),
+    )
+
+    webTestClient.get()
+      .uri(path(referral.referenceNumber!!, note.id))
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody()
+      .jsonPath("$.summaryList.rows.length()").isEqualTo(5)
+      .jsonPath("$.summaryList.rows[2].value.text").isEqualTo("New Author")
+      .jsonPath("$.summaryList.rows[4].key.text").isEqualTo("Case note details")
+
+    userRepository.findByHmppsAuthUsernameIgnoreCase("new.delius.author")?.authSource shouldBe "delius"
+    wireMockServer.verify(1, getRequestedFor(urlEqualTo("/users/new.delius.author")))
   }
 
   @Test
@@ -228,13 +303,13 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
     wireMockServer.verify(1, getRequestedFor(urlEqualTo("/users/unavailable.author")))
   }
 
-  private fun stubAuthor(username: String, status: Int) {
+  private fun stubAuthor(username: String, status: Int, authSource: String = "auth") {
     wireMockServer.stubFor(
       get(urlEqualTo("/users/$username")).willReturn(
         aResponse().withStatus(status).withHeader("Content-Type", "application/json")
           .withBody(
             if (status == 200) {
-              """{"username":"$username","active":true,"authSource":"auth","name":"New Author","userId":"new-author-id"}"""
+              """{"username":"$username","active":true,"authSource":"$authSource","name":"New Author","userId":"new-author-id-$username"}"""
             } else {
               ""
             },
