@@ -3137,6 +3137,17 @@
         },
         "type": "object"
       },
+      "JcsStartBffDto": {
+        "properties": {
+          "firstName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstName"
+        ],
+        "type": "object"
+      },
       "NeedsInterpreterBffResponseDto": {
         "properties": {
           "language": {
@@ -7157,6 +7168,43 @@
         "summary": "Get ICS feedback session details",
         "tags": [
           "appointment-controller"
+        ]
+      }
+    },
+    "/bff/referral/{caseReference}/report/add/jcs": {
+      "get": {
+        "operationId": "getStartJcsReportPageDetails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caseReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JcsStartBffDto"
+                }
+              }
+            },
+            "description": "Referral person's first name retrieved"
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Referral or person not found"
+          }
+        },
+        "summary": "Get the referral person's first name for the JCS report page",
+        "tags": [
+          "reports-controller"
         ]
       }
     },
