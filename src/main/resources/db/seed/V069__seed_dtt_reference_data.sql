@@ -4,7 +4,7 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO reference_dtt_question_group (id, version_id, title, description, order_number)
 VALUES
-    ('dd710000-0000-4000-8000-000000000001', 'dd700000-0000-4000-8000-000000000001', 'Social capital statements', NULL, 1),
+    ('dd710000-0000-4000-8000-000000000001', 'dd700000-0000-4000-8000-000000000001', 'Social capital statements', 'Answer yes or no based on {{ fullName }}''s answers', 1),
     ('dd710000-0000-4000-8000-000000000002', 'dd700000-0000-4000-8000-000000000001', 'Social capital strengths', NULL, 2)
 ON CONFLICT (id) DO NOTHING;
 
