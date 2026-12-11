@@ -65,7 +65,7 @@ class CaseNoteDetailsControllerIntegrationTest : IntegrationTestBase() {
         """
         {
           "pageTitle": "Case note details",
-          "heading": "Case note",
+          "heading": "Case note details",
           "backLink": {"href": "/referral/${referral.referenceNumber}/notes", "text": "Back"},
           "summaryList": {
             "rows": [
