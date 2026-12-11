@@ -10,18 +10,18 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO reference_dtt_question (id, group_id, text, hint, error_message, order_number, answer_type)
 VALUES
-    ('dd720000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000001', 'I am happy with my social life', NULL, 'Select yes or no', 1, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000002', 'dd710000-0000-4000-8000-000000000001', 'I have a special person that I can share my joys and sorrows with', NULL, 'Select yes or no', 2, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000003', 'dd710000-0000-4000-8000-000000000001', 'I am in a relationship that makes me feel unsafe', NULL, 'Select yes or no', 3, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000004', 'dd710000-0000-4000-8000-000000000001', 'I need professional help with relationships', NULL, 'Select yes or no', 4, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000005', 'dd710000-0000-4000-8000-000000000001', 'I feel isolated', NULL, 'Select yes or no', 5, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000006', 'dd710000-0000-4000-8000-000000000001', 'I am satisfied with my involvement with my family', NULL, 'Select yes or no', 6, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000007', 'dd710000-0000-4000-8000-000000000001', 'I get the emotional help and support I need from my family', NULL, 'Select yes or no', 7, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000008', 'dd710000-0000-4000-8000-000000000001', 'My family are a barrier to my wellbeing', NULL, 'Select yes or no', 8, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000009', 'dd710000-0000-4000-8000-000000000001', 'I need support in improving my family relationships', NULL, 'Select yes or no', 9, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000010', 'dd710000-0000-4000-8000-000000000001', 'I get lots of support from my friends', NULL, 'Select yes or no', 10, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000011', 'dd710000-0000-4000-8000-000000000001', 'I have lots of close friends', NULL, 'Select yes or no', 11, 'CHOICE'),
-    ('dd720000-0000-4000-8000-000000000012', 'dd710000-0000-4000-8000-000000000001', 'My friends are a barrier to my goals and ambitions', NULL, 'Select yes or no', 12, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000001', 'I am happy with my social life', NULL, 'Select yes if they are happy with their social life', 1, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000002', 'dd710000-0000-4000-8000-000000000001', 'I have a special person that I can share my joys and sorrows with', NULL, 'Select yes if they have a special person that they can share their joys and sorrows with', 2, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000003', 'dd710000-0000-4000-8000-000000000001', 'I am in a relationship that makes me feel unsafe', NULL, 'Select yes if they are in a relationship that makes them feel unsafe', 3, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000004', 'dd710000-0000-4000-8000-000000000001', 'I need professional help with relationships', NULL, 'Select yes if they need professional help with relationships', 4, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000005', 'dd710000-0000-4000-8000-000000000001', 'I feel isolated', NULL, 'Select yes if they feel isolated', 5, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000006', 'dd710000-0000-4000-8000-000000000001', 'I am satisfied with my involvement with my family', NULL, 'Select yes if they are satisfied with their involvement with their family', 6, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000007', 'dd710000-0000-4000-8000-000000000001', 'I get the emotional help and support I need from my family', NULL, 'Select yes if they get the emotional health and support they need from their family', 7, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000008', 'dd710000-0000-4000-8000-000000000001', 'My family are a barrier to my wellbeing', NULL, 'Select yes if their family are a barrier to their wellbeing', 8, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000009', 'dd710000-0000-4000-8000-000000000001', 'I need support in improving my family relationships', NULL, 'Select yes if they need support in improving their family relationships', 9, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000010', 'dd710000-0000-4000-8000-000000000001', 'I get lots of support from my friends', NULL, 'Select yes if they get lots of support from their friends', 10, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000011', 'dd710000-0000-4000-8000-000000000001', 'I have lots of close friends', NULL, 'Select yes if they have lots of close friends', 11, 'CHOICE'),
+    ('dd720000-0000-4000-8000-000000000012', 'dd710000-0000-4000-8000-000000000001', 'My friends are a barrier to my goals and ambitions', NULL, 'Select yes if their friends are a barrier to their goals and ambitions', 12, 'CHOICE'),
     ('dd720000-0000-4000-8000-000000000013', 'dd710000-0000-4000-8000-000000000002', 'What do you see as your main strengths in terms of your social networks and supports that will help you?', NULL, 'Enter their main strengths in terms of their social networks and supports that will help them', 1, 'FREE_TEXT')
 ON CONFLICT (id) DO NOTHING;
 
