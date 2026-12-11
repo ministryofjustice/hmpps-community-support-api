@@ -11,7 +11,7 @@ data class NonContactSessionBffResponseDto(
   companion object {
     fun from(session: ReferralNonContactSession, author: UserDto, caseIdentifier: String, pathways: List<String>): NonContactSessionBffResponseDto = NonContactSessionBffResponseDto(
       pageTitle = "Non-contact activity details",
-      heading = "Non-contact activity",
+      heading = "Non-contact activity details",
       backLink = GovukFrontendBackLink(href = "/referral/$caseIdentifier/notes"),
       summaryList = noteDetailsSummaryList(
         type = "Non-contact activity note",

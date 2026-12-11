@@ -67,7 +67,7 @@ class NonContactSessionDetailsControllerIntegrationTest : IntegrationTestBase() 
         """
         {
           "pageTitle": "Non-contact activity details",
-          "heading": "Non-contact activity",
+          "heading": "Non-contact activity details",
           "backLink": {"href": "/referral/${referral.referenceNumber}/notes", "text": "Back"},
           "summaryList": {
             "rows": [
