@@ -71,7 +71,7 @@ class DttController(
   fun getJcsQuestions(@PathVariable caseReference: String, @PathVariable ordinal: Int): ResponseEntity<QuestionGroupBffDto> {
     referralLookupService.findByCaseIdentifier(caseReference)
     val group = reportsService.getQuestionGroup()
-    return ResponseEntity.ok(QuestionGroupBffDto.from(group, 1))
+    return ResponseEntity.ok(QuestionGroupBffDto.from(group))
   }
 
   @Operation(summary = "Submit Distance Travelled Tool answers for a referral")

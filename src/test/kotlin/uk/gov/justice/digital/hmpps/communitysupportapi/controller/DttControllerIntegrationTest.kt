@@ -123,17 +123,16 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       .returnResult().responseBody!!
 
     assertThat(group.groupName).isEqualTo("Social capital statements")
-    assertThat(group.ordinal).isEqualTo(1)
-    assertThat(group.size).isEqualTo(1)
+    assertThat(group.next).isNull()
     assertThat(group.questions).hasSize(1)
-    assertThat(group.questions.single().possibleAnswers?.map { it.value }).containsExactly("Yes", "No")
+    assertThat(group.questions.single().possibleAnswers.map { it.value }).containsExactly("Yes", "No")
   }
 
   @Test
   fun `question group mapping accepts a missing error message`() {
     val group = reportsService.getQuestionGroup()
     val question = group.questions.single().copy(errorMessage = null)
-    val response = QuestionGroupBffDto.from(group.copy(questions = mutableListOf(question)), 1)
+    val response = QuestionGroupBffDto.from(group.copy(questions = mutableListOf(question)))
 
     response.questions.single().errorMessage shouldBe null
   }
