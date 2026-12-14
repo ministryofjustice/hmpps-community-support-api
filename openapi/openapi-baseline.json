@@ -3676,6 +3676,27 @@
         },
         "type": "object"
       },
+      "PossibleAnswer": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "orderNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "value"
+        ],
+        "type": "object"
+      },
       "Prison": {
         "properties": {
           "agencyType": {
@@ -3814,6 +3835,52 @@
         ],
         "type": "object"
       },
+      "Question": {
+        "properties": {
+          "answerType": {
+            "enum": [
+              "CHOICE",
+              "FREE_TEXT"
+            ],
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "possibleAnswers": {
+            "items": {
+              "$ref": "#/components/schemas/PossibleAnswer"
+            },
+            "type": "array"
+          },
+          "questionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "answerType",
+          "errorMessage",
+          "orderNumber",
+          "possibleAnswers",
+          "questionId",
+          "text"
+        ],
+        "type": "object"
+      },
       "QuestionChoice": {
         "properties": {
           "additionalDetailsHint": {
@@ -3847,6 +3914,45 @@
           "displayOrder",
           "label",
           "value"
+        ],
+        "type": "object"
+      },
+      "QuestionGroupBffDto": {
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ordinal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groupName",
+          "id",
+          "ordinal",
+          "questions",
+          "size"
         ],
         "type": "object"
       },
@@ -7203,6 +7309,52 @@
           }
         },
         "summary": "Get the referral person's first name for the JCS report page",
+        "tags": [
+          "reports-controller"
+        ]
+      }
+    },
+    "/bff/referral/{caseReference}/report/jcs/questions/{ordinal}": {
+      "get": {
+        "operationId": "getJcsQuestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caseReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ordinal",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionGroupBffDto"
+                }
+              }
+            },
+            "description": "JCS questionnaire structure retrieved"
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Referral not found"
+          }
+        },
+        "summary": "Get stub JCS question group",
         "tags": [
           "reports-controller"
         ]
