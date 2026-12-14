@@ -25,7 +25,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.PersonA
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.ReferralCriminogenicNeedsFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.RiskInformationFactory
 import java.time.OffsetDateTime
-import java.util.UUID
+import java.util.*
 
 class DraftReferralDataFetcherIntegrationTest : IntegrationTestBase() {
   @Autowired
@@ -190,7 +190,7 @@ class DraftReferralDataFetcherIntegrationTest : IntegrationTestBase() {
       val offence = offenceSentenceRepository.save(
         ReferralOffenceSentence(
           id = UUID.randomUUID(),
-          referralId = referral.id,
+          referral = referral,
           personId = referral.personId,
           offence = "Theft",
           createdAt = OffsetDateTime.now(),
