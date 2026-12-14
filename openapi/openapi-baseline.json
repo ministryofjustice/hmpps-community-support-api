@@ -2626,6 +2626,67 @@
         },
         "type": "object"
       },
+      "DttAnswerRequest": {
+        "properties": {
+          "freeText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "possibleAnswerId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId"
+        ],
+        "type": "object"
+      },
+      "DttSubmissionRequest": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/DttAnswerRequest"
+            },
+            "type": "array"
+          },
+          "versionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answers",
+          "versionId"
+        ],
+        "type": "object"
+      },
+      "DttSubmissionResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "versionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "versionId"
+        ],
+        "type": "object"
+      },
       "EqualityDetailsTableDataDto": {
         "properties": {
           "ethnicity": {
@@ -3845,7 +3906,10 @@
             "type": "string"
           },
           "errorMessage": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "hint": {
             "type": [
@@ -3873,7 +3937,6 @@
         },
         "required": [
           "answerType",
-          "errorMessage",
           "orderNumber",
           "possibleAnswers",
           "questionId",
@@ -7310,7 +7373,7 @@
         },
         "summary": "Get the referral person's first name for the JCS report page",
         "tags": [
-          "reports-controller"
+          "dtt-controller"
         ]
       }
     },
@@ -7356,7 +7419,7 @@
         },
         "summary": "Get stub JCS question group",
         "tags": [
-          "reports-controller"
+          "dtt-controller"
         ]
       }
     },
@@ -9146,6 +9209,47 @@
         "summary": "Submit a case note",
         "tags": [
           "case-note-controller"
+        ]
+      }
+    },
+    "/referral/{referralReference}/dtt/submissions": {
+      "post": {
+        "operationId": "submit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "referralReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DttSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DttSubmissionResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Submit Distance Travelled Tool answers for a referral",
+        "tags": [
+          "dtt-controller"
         ]
       }
     },
