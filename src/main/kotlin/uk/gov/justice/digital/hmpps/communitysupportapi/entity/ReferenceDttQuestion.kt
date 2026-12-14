@@ -38,7 +38,7 @@ data class ReferenceDttQuestion(
   val hint: String? = null,
 
   @Column(name = "error_message")
-  val errorMessage: String,
+  val errorMessage: String?,
 
   @Column(name = "order_number", nullable = false)
   val orderNumber: Int,
@@ -50,10 +50,6 @@ data class ReferenceDttQuestion(
   @OneToMany(fetch = FetchType.LAZY)
   @JoinColumn(name = "question_id", insertable = false, updatable = false)
   val possibleAnswers: MutableList<ReferenceDttQuestionPossibleAnswer> = mutableListOf(),
-
-  @OneToMany(fetch = FetchType.LAZY)
-  @JoinColumn(name = "question_id", insertable = false, updatable = false)
-  val submittedMultipleChoiceAnswers: MutableList<DttSubmittedMultipleChoiceAnswer> = mutableListOf(),
 
   @OneToMany(fetch = FetchType.LAZY)
   @JoinColumn(name = "question_id", insertable = false, updatable = false)
