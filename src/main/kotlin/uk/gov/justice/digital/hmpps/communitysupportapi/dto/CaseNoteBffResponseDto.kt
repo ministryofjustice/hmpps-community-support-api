@@ -11,7 +11,7 @@ data class CaseNoteBffResponseDto(
   companion object {
     fun from(note: ReferralNote, author: UserDto, caseIdentifier: String, pathways: List<String>): CaseNoteBffResponseDto = CaseNoteBffResponseDto(
       pageTitle = "Case note details",
-      heading = "Case note",
+      heading = "Case note details",
       backLink = GovukFrontendBackLink(href = "/referral/$caseIdentifier/notes"),
       summaryList = noteDetailsSummaryList(
         type = "Case note",
@@ -23,12 +23,16 @@ data class CaseNoteBffResponseDto(
         detailsLabel = "Case note details",
         details = note.details,
       ).let { summaryList ->
-        summaryList.copy(
-          rows = summaryList.rows + GovukFrontendSummaryListRow(
-            key = GovukFrontendSummaryListContent(text = "Email sent to probation practicioner"),
-            value = GovukFrontendSummaryListContent(text = if (note.shouldNotify) "Yes" else "No"),
-          ),
-        )
+        if (author.authSource.equals("delius", ignoreCase = true)) {
+          summaryList
+        } else {
+          summaryList.copy(
+            rows = summaryList.rows + GovukFrontendSummaryListRow(
+              key = GovukFrontendSummaryListContent(text = "Email sent to probation practicioner"),
+              value = GovukFrontendSummaryListContent(text = if (note.shouldNotify) "Yes" else "No"),
+            ),
+          )
+        }
       },
     )
   }

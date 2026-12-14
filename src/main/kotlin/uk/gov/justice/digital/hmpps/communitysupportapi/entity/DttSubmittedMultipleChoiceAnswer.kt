@@ -23,10 +23,10 @@ data class DttSubmittedMultipleChoiceAnswer(
   @JoinColumn(name = "submission_id", insertable = false, updatable = false)
   val submission: DttSubmission? = null,
 
-  @Column(name = "selected_possible_answer_id", nullable = false)
+  @Column(name = "possible_answer_id", nullable = false)
   val selectedPossibleAnswerId: UUID,
 
   @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "selected_possible_answer_id", insertable = false, updatable = false)
+  @JoinColumn(name = "possible_answer_id", insertable = false, updatable = false)
   val selectedPossibleAnswer: ReferenceDttQuestionPossibleAnswer? = null,
 )

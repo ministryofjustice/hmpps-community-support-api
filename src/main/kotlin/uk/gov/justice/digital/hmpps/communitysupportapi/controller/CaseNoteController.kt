@@ -39,7 +39,10 @@ class CaseNoteController(
     private val logger = LoggerFactory.getLogger(this::class.java)
   }
 
-  @Operation(summary = "Get a case note detail page")
+  @Operation(
+    summary = "Get a case note detail page",
+    description = "The email notification row is omitted for authors with a cached or resolved Delius authentication source.",
+  )
   @ApiResponses(
     value = [
       ApiResponse(
