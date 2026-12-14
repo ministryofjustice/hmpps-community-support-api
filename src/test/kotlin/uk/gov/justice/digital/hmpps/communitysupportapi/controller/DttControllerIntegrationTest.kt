@@ -1,12 +1,14 @@
 package uk.gov.justice.digital.hmpps.communitysupportapi.controller
 
 import io.kotest.matchers.shouldBe
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.POST
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -15,8 +17,11 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
+import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReportsService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 import java.util.UUID
 
@@ -27,12 +32,16 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
   @Autowired
   private lateinit var jdbc: JdbcTemplate
 
+  @Autowired
+  private lateinit var reportsService: ReportsService
+
   @MockitoBean
   private lateinit var userMapper: UserMapper
 
   private val versionId = UUID.fromString("dd700000-0000-4000-8000-000000000001")
   private val futureVersionId = UUID.fromString("dd700000-0000-4000-8000-000000000099")
   private lateinit var referralId: UUID
+  private lateinit var referralReference: String
   private lateinit var uri: String
 
   @BeforeEach
@@ -41,6 +50,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     whenever(userMapper.fromToken(any<HmppsAuthenticationHolder>())).thenReturn(user)
     val referral = referralHelper.createReferral(submittedBy = user)
     referralId = referral.id
+    referralReference = referral.referenceNumber!!
     uri = "/referral/${referral.referenceNumber}/dtt/submissions"
   }
 
@@ -73,6 +83,60 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     .headers(setAuthorisation())
     .bodyValue(request)
     .exchange()
+
+  @Test
+  fun `should return unauthorized without a token`() {
+    assertUnauthorized(GET, "/bff/referral/AB1234CD/report/add/jcs")
+  }
+
+  @Test
+  fun `should return forbidden without the required role`() {
+    assertForbiddenNoRole(GET, "/bff/referral/AB1234CD/report/add/jcs")
+  }
+
+  @Test
+  fun `should return the referral person's first name`() {
+    webTestClient.get()
+      .uri("/bff/referral/$referralReference/report/add/jcs")
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<JcsStartBffDto>()
+      .consumeWith { response ->
+        assertThat(response.responseBody!!.firstName).isEqualTo("John")
+      }
+  }
+
+  @Test
+  fun `should return not found for an unknown referral`() {
+    assertNotFound(GET, "/bff/referral/ZZ9999ZZ/report/add/jcs")
+  }
+
+  @Test
+  fun `should return one stub JCS question with two answers`() {
+    val group = webTestClient.get()
+      .uri("/bff/referral/$referralReference/report/jcs/questions/1")
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<QuestionGroupBffDto>()
+      .returnResult().responseBody!!
+
+    assertThat(group.groupName).isEqualTo("Social capital statements")
+    assertThat(group.ordinal).isEqualTo(1)
+    assertThat(group.size).isEqualTo(1)
+    assertThat(group.questions).hasSize(1)
+    assertThat(group.questions.single().possibleAnswers?.map { it.value }).containsExactly("Yes", "No")
+  }
+
+  @Test
+  fun `question group mapping accepts a missing error message`() {
+    val group = reportsService.getQuestionGroup()
+    val question = group.questions.single().copy(errorMessage = null)
+    val response = QuestionGroupBffDto.from(group.copy(questions = mutableListOf(question)), 1)
+
+    response.questions.single().errorMessage shouldBe null
+  }
 
   @Test
   fun `saves complete answers for the latest active version`() {
