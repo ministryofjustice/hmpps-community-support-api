@@ -290,7 +290,7 @@ The current submission implementation stores choice and free-text answers in sep
 
 ```mermaid
 flowchart TD
-    User([User]) --> Controller[DttController]
+    User([User]) --> Controller[ReportsController]
     Controller --> Service[DttService]
 
     Service -->|1. choose Version| Selector[DttVersionSelector<br/><i>which Version?</i>]
@@ -316,7 +316,7 @@ Taken together, the components needed are:
 
 | Component | Kind | Responsibility |
 |---|---|---|
-| `DttController` | Controller | Turns HTTP requests into service calls, and takes `submittedBy` from the authenticated user. No business logic. |
+| `ReportsController` | Controller | Turns HTTP requests into service calls, and takes `submittedBy` from the authenticated user. No business logic. |
 | `DttService` | Service | Domain verbs: present the questionnaire, submit answers, view submissions. Owns the transaction. |
 | `DttVersionSelector` | Component | Decides which Version a Referral answers. The only home for rollout rules. |
 | `DttSubmitter` | Component | Validates incoming answers against the Version, has them scored, and inserts the Submission, its Answers and its Scores. |
