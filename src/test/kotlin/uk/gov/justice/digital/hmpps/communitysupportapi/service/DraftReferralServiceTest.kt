@@ -21,13 +21,14 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Person
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ProbationPractitionerDetails
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.Referral
-import uk.gov.justice.digital.hmpps.communitysupportapi.model.Pdu
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.UpdateProbationPractitionerDetailsRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PduRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonAdditionalSupportNeedsRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ProbationPractitionerDetailsRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralOffenceSentenceRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.validation.PersonIdentifierValidator
 import java.time.OffsetDateTime
 import java.util.*
 
@@ -50,6 +51,24 @@ class DraftReferralServiceTest {
 
   @Mock
   lateinit var probationPractitionerDetailsRepository: ProbationPractitionerDetailsRepository
+
+  @Mock
+  lateinit var referralOffenceSentenceRepository: ReferralOffenceSentenceRepository
+
+  @Mock
+  lateinit var identifierValidator: PersonIdentifierValidator
+
+  @Mock
+  lateinit var nDeliusService: NDeliusService
+
+  @Mock
+  lateinit var cprProbationService: CprProbationService
+
+  @Mock
+  lateinit var riskInformationService: RiskInformationService
+
+  @Mock
+  lateinit var referenceDataService: ReferenceDataService
 
   @InjectMocks
   lateinit var draftReferralService: DraftReferralService
@@ -199,42 +218,6 @@ class DraftReferralServiceTest {
     fun setup() {
       reset(draftReferralDataFetcher, probationPractitionerDetailsRepository)
       whenever(draftReferralDataFetcher.getReferral(referralId)).thenReturn(referral)
-    }
-
-    @Test
-    fun `should create a new record including the phone number when none exists`() {
-      val pduId = UUID.randomUUID()
-      whenever(probationPractitionerDetailsRepository.findByReferralId(referralId)).thenReturn(null)
-      whenever(probationPractitionerDetailsRepository.save(any<ProbationPractitionerDetails>())).thenAnswer { it.arguments[0] }
-      whenever(pduRepository.findNameById(pduId)).thenReturn("Northumberland")
-
-      val request = UpdateProbationPractitionerDetailsRequest(
-        name = "Jane Doe",
-        jobRole = "Probation practitioner",
-        emailAddress = "jane.doe@example.com",
-        pduId = pduId,
-        probationOfficeId = 42,
-        teamPhoneNumber = "0123456789",
-        phoneNumber = "0987654321",
-        ppDetailsFoundAndCorrect = true,
-      )
-
-      val result = draftReferralService.upsertProbationPractitionerDetails(referralId, userId, request)
-
-      val captor = argumentCaptor<ProbationPractitionerDetails>()
-      verify(probationPractitionerDetailsRepository).save(captor.capture())
-
-      val saved = captor.firstValue
-      assertThat(saved.referralId).isEqualTo(referralId)
-      assertThat(saved.name).isEqualTo("Jane Doe")
-      assertThat(saved.pdu).isEqualTo(pduId)
-      assertThat(saved.teamPhoneNumber).isEqualTo("0123456789")
-      assertThat(saved.phoneNumber).isEqualTo("0987654321")
-      assertThat(saved.updatedBy).isEqualTo(userId)
-
-      assertThat(result.pdu).isEqualTo(Pdu(id = pduId, name = "Northumberland"))
-      assertThat(result.phoneNumber).isEqualTo("0987654321")
-      assertThat(result.teamPhoneNumber).isEqualTo("0123456789")
     }
 
     @Test

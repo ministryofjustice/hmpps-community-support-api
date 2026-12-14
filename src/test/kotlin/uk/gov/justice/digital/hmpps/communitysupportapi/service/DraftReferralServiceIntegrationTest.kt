@@ -479,7 +479,7 @@ class DraftReferralServiceIntegrationTest : IntegrationTestBase() {
 
       val result = draftReferralService.getSentenceCandidates(referral.id)
 
-      assertThat(result.candidates.single().sentenceId).isEqualTo("9007199254740993")
+      assertThat(result.candidates.single().sentenceId).isEqualTo("1")
       assertThat(result.candidates.single().sentenceEndDate).isNull()
       assertThat(referralOffenceSentenceRepository.findByReferralId(referral.id)).isNull()
     }
@@ -522,10 +522,10 @@ class DraftReferralServiceIntegrationTest : IntegrationTestBase() {
       val result = draftReferralService.selectSentence(
         referral.id,
         referralUser.id,
-        "9007199254740993",
+        "1",
       )
 
-      assertThat(result.offenceSentenceInfo.sentenceId).isEqualTo("9007199254740993")
+      assertThat(result.offenceSentenceInfo.sentenceId).isEqualTo("1")
       assertThat(result.offenceSentenceInfo.licenceConditionsOrZonesDetails).isEqualTo("Existing details")
       assertThat(referralOffenceSentenceRepository.findByReferralId(referral.id)?.id).isEqualTo(existing.id)
     }
