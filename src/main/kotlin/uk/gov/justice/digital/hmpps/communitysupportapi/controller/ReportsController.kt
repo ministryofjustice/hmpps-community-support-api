@@ -11,15 +11,18 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReferralLookupService
+import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReportsService
 
 @RestController
 @PreAuthorize("hasAnyRole('ROLE_IPB_FRONTEND_RW')")
 class ReportsController(
   private val referralLookupService: ReferralLookupService,
   private val personRepository: PersonRepository,
+  private val reportsService: ReportsService,
 ) {
   @Operation(summary = "Get the referral person's first name for the JCS report page")
   @ApiResponses(
@@ -39,5 +42,23 @@ class ReportsController(
       .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }
 
     return ResponseEntity.ok(JcsStartBffDto(firstName = person.firstName))
+  }
+
+  @Operation(summary = "Get stub JCS question group")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "JCS questionnaire structure retrieved",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = QuestionGroupBffDto::class))],
+      ),
+      ApiResponse(responseCode = "404", description = "Referral not found", content = [Content(mediaType = "application/json")]),
+    ],
+  )
+  @GetMapping("/bff/referral/{caseReference}/report/jcs/questions/{ordinal}")
+  fun getJcsQuestions(@PathVariable caseReference: String, @PathVariable ordinal: Int): ResponseEntity<QuestionGroupBffDto> {
+    referralLookupService.findByCaseIdentifier(caseReference)
+    val group = reportsService.getQuestionGroup()
+    return ResponseEntity.ok(QuestionGroupBffDto.from(group, 1))
   }
 }
