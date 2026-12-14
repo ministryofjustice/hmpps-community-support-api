@@ -7484,6 +7484,7 @@
     },
     "/bff/referral/{referralReference}/case-note/{caseNoteId}": {
       "get": {
+        "description": "The email notification row is omitted for authors with a cached or resolved Delius authentication source.",
         "operationId": "getCaseNote",
         "parameters": [
           {
