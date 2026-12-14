@@ -17,7 +17,7 @@ data class QuestionGroupBffDto(
   data class Question(
     val text: String,
     val hint: String?,
-    val errorMessage: String,
+    val errorMessage: String?,
     val orderNumber: Int,
     val answerType: DttQuestionAnswerType,
     val questionId: UUID,
