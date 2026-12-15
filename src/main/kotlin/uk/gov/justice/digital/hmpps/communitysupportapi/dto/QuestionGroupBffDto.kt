@@ -7,20 +7,18 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferenceDttQuest
 import java.util.UUID
 
 data class QuestionGroupBffDto(
-  val id: UUID,
-  val ordinal: Int,
-  val size: Int,
+  val next: String?,
   val groupName: String,
   val description: String?,
   val questions: List<Question>,
 ) {
   data class Question(
+    val id: UUID,
     val text: String,
     val hint: String?,
     val errorMessage: String?,
     val orderNumber: Int,
     val answerType: DttQuestionAnswerType,
-    val questionId: UUID,
     val possibleAnswers: List<PossibleAnswer>,
   )
 
@@ -31,10 +29,8 @@ data class QuestionGroupBffDto(
   )
 
   companion object {
-    fun from(group: ReferenceDttQuestionGroup, groupCount: Int): QuestionGroupBffDto = QuestionGroupBffDto(
-      id = group.id,
-      ordinal = group.orderNumber,
-      size = groupCount,
+    fun from(group: ReferenceDttQuestionGroup): QuestionGroupBffDto = QuestionGroupBffDto(
+      next = null,
       groupName = group.title,
       description = group.description,
       questions = group.questions.sortedBy { it.orderNumber }.map { it.toDto() },
@@ -43,12 +39,12 @@ data class QuestionGroupBffDto(
 }
 
 private fun ReferenceDttQuestion.toDto(): QuestionGroupBffDto.Question = QuestionGroupBffDto.Question(
+  id = id,
   text = text,
   hint = hint,
   errorMessage = errorMessage,
   orderNumber = orderNumber,
   answerType = answerType,
-  questionId = id,
   possibleAnswers = possibleAnswers.sortedBy { it.orderNumber }.map { it.toDto() },
 )
 

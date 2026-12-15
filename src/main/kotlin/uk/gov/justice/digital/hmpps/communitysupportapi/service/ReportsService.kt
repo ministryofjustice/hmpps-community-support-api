@@ -29,7 +29,7 @@ class ReportsService {
           hint = null,
           errorMessage = "Select yes if they are happy with their social life",
           orderNumber = 1,
-          answerType = DttQuestionAnswerType.CHOICE,
+          answerType = DttQuestionAnswerType.RADIO,
           possibleAnswers = mutableListOf(
             ReferenceDttQuestionPossibleAnswer(
               id = UUID.fromString("dd730000-0000-4000-8000-000000000001"),
