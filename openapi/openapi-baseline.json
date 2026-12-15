@@ -2651,6 +2651,25 @@
         ],
         "type": "object"
       },
+      "DttCheckAnswersBffDto": {
+        "properties": {
+          "summaryLists": {
+            "items": {
+              "$ref": "#/components/schemas/DttSummaryList"
+            },
+            "type": "array"
+          },
+          "versionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summaryLists",
+          "versionId"
+        ],
+        "type": "object"
+      },
       "DttSubmissionRequest": {
         "properties": {
           "answers": {
@@ -2684,6 +2703,40 @@
         "required": [
           "id",
           "versionId"
+        ],
+        "type": "object"
+      },
+      "DttSummaryList": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DttSummaryListRow"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows",
+          "title"
+        ],
+        "type": "object"
+      },
+      "DttSummaryListRow": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/GovukFrontendSummaryListContent"
+          },
+          "questionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "questionId"
         ],
         "type": "object"
       },
@@ -3900,7 +3953,8 @@
         "properties": {
           "answerType": {
             "enum": [
-              "CHOICE",
+              "RADIO",
+              "DROPDOWN",
               "FREE_TEXT"
             ],
             "type": "string"
@@ -3917,6 +3971,10 @@
               "null"
             ]
           },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "orderNumber": {
             "format": "int32",
             "type": "integer"
@@ -3927,19 +3985,15 @@
             },
             "type": "array"
           },
-          "questionId": {
-            "format": "uuid",
-            "type": "string"
-          },
           "text": {
             "type": "string"
           }
         },
         "required": [
           "answerType",
+          "id",
           "orderNumber",
           "possibleAnswers",
-          "questionId",
           "text"
         ],
         "type": "object"
@@ -3991,31 +4045,22 @@
           "groupName": {
             "type": "string"
           },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "ordinal": {
-            "format": "int32",
-            "type": "integer"
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/Question"
             },
             "type": "array"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
           }
         },
         "required": [
           "groupName",
-          "id",
-          "ordinal",
-          "questions",
-          "size"
+          "questions"
         ],
         "type": "object"
       },
@@ -7372,6 +7417,43 @@
           }
         },
         "summary": "Get the referral person's first name for the JCS report page",
+        "tags": [
+          "dtt-controller"
+        ]
+      }
+    },
+    "/bff/referral/{caseReference}/report/jcs/check-answers": {
+      "get": {
+        "operationId": "getCheckAnswers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caseReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DttCheckAnswersBffDto"
+                }
+              }
+            },
+            "description": "DTT check-your-answers structure retrieved"
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Referral not found"
+          }
+        },
+        "summary": "Get the current DTT check-your-answers structure for a referral",
         "tags": [
           "dtt-controller"
         ]
