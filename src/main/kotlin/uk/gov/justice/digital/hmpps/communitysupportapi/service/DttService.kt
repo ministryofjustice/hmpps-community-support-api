@@ -1,0 +1,84 @@
+package uk.gov.justice.digital.hmpps.communitysupportapi.service
+
+import jakarta.transaction.Transactional
+import jakarta.validation.ValidationException
+import org.springframework.stereotype.Component
+import org.springframework.stereotype.Service
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttQuestionAnswerType
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmission
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmissionScore
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmittedFreeTextAnswer
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmittedMultipleChoiceAnswer
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferenceDttVersion
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.DttSubmissionRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferenceDttVersionRepository
+import java.time.Clock
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.util.UUID
+
+@Service
+class DttService(
+  private val referralLookupService: ReferralLookupService,
+  private val versionSelector: DttVersionSelector,
+  private val submitter: DttSubmitter,
+) {
+  @Transactional
+  fun submit(referralReference: String, request: DttSubmissionRequest, submittedBy: String): DttSubmissionResponse {
+    val referral = referralLookupService.findByCaseIdentifier(referralReference)
+    val version = versionSelector.currentVersion()
+    if (request.versionId != version.id) throw ValidationException("DTT version is not the current active version")
+    val submission = submitter.submit(referral.id, version, request.answers, submittedBy)
+    return DttSubmissionResponse(submission.id, version.id)
+  }
+}
+
+@Component
+class DttVersionSelector(private val versions: ReferenceDttVersionRepository, private val clock: Clock) {
+  fun currentVersion(): ReferenceDttVersion = versions.findFirstByActiveFromLessThanEqualOrderByActiveFromDesc(LocalDate.now(clock))
+    ?: throw IllegalStateException("No active Distance Travelled Tool version")
+}
+
+@Component
+class DttSubmitter(
+  private val submissions: DttSubmissionRepository,
+  private val clock: Clock,
+) {
+  fun submit(referralId: UUID, version: ReferenceDttVersion, answers: List<DttAnswerRequest>, submittedBy: String): DttSubmission {
+    val questions = version.groups.flatMap { it.questions }.associateBy { it.id }
+    if (questions.isEmpty()) throw IllegalStateException("Active DTT version has no questions")
+    if (answers.map { it.questionId }.distinct().size != answers.size) throw ValidationException("Duplicate DTT question answers")
+    val answeredIds = answers.map { it.questionId }.toSet()
+    if (!questions.keys.containsAll(answeredIds)) throw ValidationException("Question does not belong to the current DTT version")
+    if (questions.values.any { it.answerType == DttQuestionAnswerType.CHOICE && it.id !in answeredIds }) {
+      throw ValidationException("All DTT choice questions must be answered")
+    }
+
+    val id = UUID.randomUUID()
+    val submission = DttSubmission(id = id, referralId = referralId, versionId = version.id, createdAt = OffsetDateTime.now(clock), createdBy = submittedBy)
+    val answerAreaIds = mutableSetOf<UUID>()
+    answers.forEach { answer ->
+      val question = questions.getValue(answer.questionId)
+      when (question.answerType) {
+        DttQuestionAnswerType.CHOICE -> {
+          val choice = question.possibleAnswers.singleOrNull { it.id == answer.possibleAnswerId }
+          if (choice == null || answer.freeText != null) throw ValidationException("Invalid choice for DTT question ${question.id}")
+          val score = choice.answerScore ?: throw IllegalStateException("Missing DTT scoring rule for choice ${choice.id}")
+          answerAreaIds.add(score.answerAreaId)
+          submission.multipleChoiceAnswers.add(DttSubmittedMultipleChoiceAnswer(id = UUID.randomUUID(), submissionId = id, selectedPossibleAnswerId = choice.id))
+        }
+        DttQuestionAnswerType.FREE_TEXT -> {
+          if (answer.freeText.isNullOrBlank() || answer.possibleAnswerId != null) throw ValidationException("Invalid text for DTT question ${question.id}")
+          submission.freeTextAnswers.add(DttSubmittedFreeTextAnswer(id = UUID.randomUUID(), submissionId = id, questionId = question.id, freeText = answer.freeText))
+        }
+      }
+    }
+    answerAreaIds.forEach { areaId ->
+      submission.scores.add(DttSubmissionScore(id = UUID.randomUUID(), submissionId = id, answerAreaId = areaId))
+    }
+    return submissions.save(submission)
+  }
+}

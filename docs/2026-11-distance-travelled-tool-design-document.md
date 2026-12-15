@@ -3,6 +3,8 @@
 > [!NOTE]
 > This is a draft document, created ahead of the initial implementation of the Distance Travelled Tool.  It has not been thoroughly reviewed by the team, and should be considered as guidance and a starting point, rather than anything prescriptive.  --Wilson 2026-11-19
 
+> The submission implementation preserves immutable answers and records each answer area represented by the selected choices, but does not calculate or store score totals. Scoring can be derived later from those answers and their version's reference data; the scoring design below is an earlier proposal, not current behaviour. Future changes to scoring arithmetic could change a recalculated result.
+
 ## Scope
 
 This document proposes technical foundations for building the Distance Travelled Tool (DTT) inside of the Community Support Service. 
@@ -282,7 +284,9 @@ We may need to  revisit this decision (i.e. to keep scoring largely within the d
 
 ### Fitting It All Together
 
-The diagram below shows the components involved in submitting answers, the most involved request, and how they connect. Endpoint shapes are not designed yet, so the controller is shown only as the place where an HTTP request becomes a call to the service.
+The diagram below shows the components involved in submitting answers, the most involved request, and how they connect. The submission endpoint is `POST /referral/{referralReference}/dtt/submissions`. Its body has `versionId` and an `answers` array; each answer has `questionId` and either `possibleAnswerId` or `freeText`. It returns `201` with the submission `id` and `versionId`. All choice questions must be answered once; free-text questions are optional. The supplied version must still be the latest active version.
+
+The current submission implementation stores choice and free-text answers in separate tables, and one score entry per represented answer area without a total. This differs from the proposed model above and flow below.
 
 ```mermaid
 flowchart TD
