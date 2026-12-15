@@ -21,7 +21,6 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
-import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReportsService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 import java.util.UUID
 
@@ -31,9 +30,6 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var jdbc: JdbcTemplate
-
-  @Autowired
-  private lateinit var reportsService: ReportsService
 
   @MockitoBean
   private lateinit var userMapper: UserMapper
@@ -113,7 +109,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
   }
 
   @Test
-  fun `should return one stub JCS question with two answers`() {
+  fun `should return the seeded JCS question group with its questions and answers`() {
     val group = webTestClient.get()
       .uri("/bff/referral/$referralReference/report/jcs/questions/1")
       .headers(setAuthorisation())
@@ -123,19 +119,53 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       .returnResult().responseBody!!
 
     assertThat(group.groupName).isEqualTo("Social capital statements")
-    assertThat(group.next).isNull()
-    assertThat(group.questions).hasSize(1)
-    assertThat(group.questions.single().possibleAnswers.map { it.value }).containsExactly("Yes", "No")
+    assertThat(group.next).isEqualTo(2)
+    assertThat(group.questions).hasSize(12)
+    val firstQuestion = group.questions.first()
+    assertThat(firstQuestion.id).isEqualTo(UUID.fromString("dd720000-0000-4000-8000-000000000001"))
+    assertThat(firstQuestion.possibleAnswers.map { it.value }).containsExactly("Yes", "No")
   }
 
   @Test
-  fun `question group mapping accepts a missing error message`() {
-    val group = reportsService.getQuestionGroup()
-    val question = group.questions.single().copy(errorMessage = null)
-    val response = QuestionGroupBffDto.from(group.copy(questions = mutableListOf(question)))
+  fun `should return the seeded free text JCS question group for ordinal 2`() {
+    val group = webTestClient.get()
+      .uri("/bff/referral/$referralReference/report/jcs/questions/2")
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<QuestionGroupBffDto>()
+      .returnResult().responseBody!!
 
-    response.questions.single().errorMessage shouldBe null
+    assertThat(group.groupName).isEqualTo("Social capital strengths")
+    assertThat(group.next).isNull()
+    assertThat(group.questions).hasSize(1)
   }
+
+  @Test
+  fun `should return not found for an unknown JCS question group ordinal`() {
+    assertNotFound(GET, "/bff/referral/$referralReference/report/jcs/questions/99")
+  }
+
+  @Test
+  fun `question group accepts a missing error message`() {
+    val questionId = UUID.fromString("dd720000-0000-4000-8000-000000000001")
+    val originalMessage = jdbc.queryForObject("SELECT error_message FROM reference_dtt_question WHERE id = ?", String::class.java, questionId)
+    jdbc.update("UPDATE reference_dtt_question SET error_message = NULL WHERE id = ?", questionId) shouldBe 1
+    try {
+      val group = webTestClient.get()
+        .uri("/bff/referral/$referralReference/report/jcs/questions/1")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<QuestionGroupBffDto>()
+        .returnResult().responseBody!!
+
+      group.questions.first().errorMessage shouldBe null
+    } finally {
+      jdbc.update("UPDATE reference_dtt_question SET error_message = ? WHERE id = ?", originalMessage, questionId)
+    }
+  }
+
 
   @Test
   fun `saves complete answers for the latest active version`() {
