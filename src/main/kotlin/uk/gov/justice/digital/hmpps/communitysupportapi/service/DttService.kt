@@ -1,10 +1,11 @@
 package uk.gov.justice.digital.hmpps.communitysupportapi.service
 
-import jakarta.transaction.Transactional
 import jakarta.validation.ValidationException
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttQuestionAnswerType
@@ -26,6 +27,12 @@ class DttService(
   private val versionSelector: DttVersionSelector,
   private val submitter: DttSubmitter,
 ) {
+  @Transactional(readOnly = true)
+  fun checkAnswers(caseReference: String): DttCheckAnswersBffDto {
+    referralLookupService.findByCaseIdentifier(caseReference)
+    return DttCheckAnswersBffDto.from(versionSelector.currentVersion())
+  }
+
   @Transactional
   fun submit(referralReference: String, request: DttSubmissionRequest, submittedBy: String): DttSubmissionResponse {
     val referral = referralLookupService.findByCaseIdentifier(referralReference)
