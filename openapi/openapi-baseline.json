@@ -4046,8 +4046,9 @@
             "type": "string"
           },
           "next": {
+            "format": "int32",
             "type": [
-              "string",
+              "integer",
               "null"
             ]
           },
@@ -7490,16 +7491,16 @@
                 }
               }
             },
-            "description": "JCS questionnaire structure retrieved"
+            "description": "JCS questionnaire group retrieved"
           },
           "404": {
             "content": {
               "application/json": {}
             },
-            "description": "Referral not found"
+            "description": "Referral or question group not found"
           }
         },
-        "summary": "Get stub JCS question group",
+        "summary": "Get a JCS question group by ordinal from the current DTT version",
         "tags": [
           "dtt-controller"
         ]
