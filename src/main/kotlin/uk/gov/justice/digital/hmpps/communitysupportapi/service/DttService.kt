@@ -60,7 +60,7 @@ class DttSubmitter(
     if (answers.map { it.questionId }.distinct().size != answers.size) throw ValidationException("Duplicate DTT question answers")
     val answeredIds = answers.map { it.questionId }.toSet()
     if (!questions.keys.containsAll(answeredIds)) throw ValidationException("Question does not belong to the current DTT version")
-    if (questions.values.any { it.answerType == DttQuestionAnswerType.CHOICE && it.id !in answeredIds }) {
+    if (questions.values.any { (it.answerType == DttQuestionAnswerType.RADIO || it.answerType == DttQuestionAnswerType.DROPDOWN) && it.id !in answeredIds }) {
       throw ValidationException("All DTT choice questions must be answered")
     }
 
@@ -70,7 +70,7 @@ class DttSubmitter(
     answers.forEach { answer ->
       val question = questions.getValue(answer.questionId)
       when (question.answerType) {
-        DttQuestionAnswerType.CHOICE -> {
+        DttQuestionAnswerType.RADIO, DttQuestionAnswerType.DROPDOWN -> {
           val choice = question.possibleAnswers.singleOrNull { it.id == answer.possibleAnswerId }
           if (choice == null || answer.freeText != null) throw ValidationException("Invalid choice for DTT question ${question.id}")
           val score = choice.answerScore ?: throw IllegalStateException("Missing DTT scoring rule for choice ${choice.id}")

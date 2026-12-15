@@ -72,7 +72,7 @@ class DttController(
   fun getJcsQuestions(@PathVariable caseReference: String, @PathVariable ordinal: Int): ResponseEntity<QuestionGroupBffDto> {
     referralLookupService.findByCaseIdentifier(caseReference)
     val group = reportsService.getQuestionGroup()
-    return ResponseEntity.ok(QuestionGroupBffDto.from(group, 1))
+    return ResponseEntity.ok(QuestionGroupBffDto.from(group))
   }
 
   @Operation(summary = "Get the current DTT check-your-answers structure for a referral")
