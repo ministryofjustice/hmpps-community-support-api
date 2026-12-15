@@ -284,7 +284,11 @@ We may need to  revisit this decision (i.e. to keep scoring largely within the d
 
 ### Fitting It All Together
 
+`GET /bff/referral/{caseReference}/report/jcs/check-answers` returns the latest active `versionId` and ordered `summaryLists`. Each list has a group `title` and `rows` containing the question text in `key.text` and its `questionId`. It includes optional questions but no answers or change actions: the frontend supplies those from its in-progress session. This GET does not create a submission.
+
 The diagram below shows the components involved in submitting answers, the most involved request, and how they connect. The submission endpoint is `POST /referral/{referralReference}/dtt/submissions`. Its body has `versionId` and an `answers` array; each answer has `questionId` and either `possibleAnswerId` or `freeText`. It returns `201` with the submission `id` and `versionId`. All choice questions must be answered once; free-text questions are optional. The supplied version must still be the latest active version.
+
+If a newer version becomes active after the check-your-answers GET, the submission endpoint rejects the previous version rather than saving answers against it.
 
 The current submission implementation stores choice and free-text answers in separate tables, and one score entry per represented answer area without a total. This differs from the proposed model above and flow below.
 
