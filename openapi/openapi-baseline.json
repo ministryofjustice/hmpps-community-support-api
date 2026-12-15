@@ -3900,7 +3900,8 @@
         "properties": {
           "answerType": {
             "enum": [
-              "CHOICE",
+              "RADIO",
+              "DROPDOWN",
               "FREE_TEXT"
             ],
             "type": "string"
@@ -3917,6 +3918,10 @@
               "null"
             ]
           },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "orderNumber": {
             "format": "int32",
             "type": "integer"
@@ -3927,19 +3932,15 @@
             },
             "type": "array"
           },
-          "questionId": {
-            "format": "uuid",
-            "type": "string"
-          },
           "text": {
             "type": "string"
           }
         },
         "required": [
           "answerType",
+          "id",
           "orderNumber",
           "possibleAnswers",
-          "questionId",
           "text"
         ],
         "type": "object"
@@ -3991,31 +3992,22 @@
           "groupName": {
             "type": "string"
           },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "ordinal": {
-            "format": "int32",
-            "type": "integer"
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/Question"
             },
             "type": "array"
-          },
-          "size": {
-            "format": "int32",
-            "type": "integer"
           }
         },
         "required": [
           "groupName",
-          "id",
-          "ordinal",
-          "questions",
-          "size"
+          "questions"
         ],
         "type": "object"
       },
