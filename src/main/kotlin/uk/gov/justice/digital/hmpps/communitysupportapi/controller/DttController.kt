@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
@@ -70,6 +71,20 @@ class DttController(
     referralLookupService.findByCaseIdentifier(caseReference)
     return ResponseEntity.ok(dttService.getQuestionGroup(ordinal))
   }
+
+  @Operation(summary = "Get the current DTT check-your-answers structure for a referral")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "DTT check-your-answers structure retrieved",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = DttCheckAnswersBffDto::class))],
+      ),
+      ApiResponse(responseCode = "404", description = "Referral not found", content = [Content(mediaType = "application/json")]),
+    ],
+  )
+  @GetMapping("/bff/referral/{caseReference}/report/jcs/check-answers")
+  fun getCheckAnswers(@PathVariable caseReference: String): DttCheckAnswersBffDto = dttService.checkAnswers(caseReference)
 
   @Operation(summary = "Submit Distance Travelled Tool answers for a referral")
   @PostMapping("/referral/{referralReference}/dtt/submissions")
