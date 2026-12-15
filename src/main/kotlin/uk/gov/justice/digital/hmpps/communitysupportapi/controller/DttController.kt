@@ -24,7 +24,6 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundExcept
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.service.DttService
 import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReferralLookupService
-import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReportsService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 
 @RestController
@@ -32,7 +31,6 @@ import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 class DttController(
   private val referralLookupService: ReferralLookupService,
   private val personRepository: PersonRepository,
-  private val reportsService: ReportsService,
   private val dttService: DttService,
   private val userMapper: UserMapper,
   private val authenticationHolder: HmppsAuthenticationHolder,
@@ -57,22 +55,21 @@ class DttController(
     return ResponseEntity.ok(JcsStartBffDto(firstName = person.firstName))
   }
 
-  @Operation(summary = "Get stub JCS question group")
+  @Operation(summary = "Get a JCS question group by ordinal from the current DTT version")
   @ApiResponses(
     value = [
       ApiResponse(
         responseCode = "200",
-        description = "JCS questionnaire structure retrieved",
+        description = "JCS questionnaire group retrieved",
         content = [Content(mediaType = "application/json", schema = Schema(implementation = QuestionGroupBffDto::class))],
       ),
-      ApiResponse(responseCode = "404", description = "Referral not found", content = [Content(mediaType = "application/json")]),
+      ApiResponse(responseCode = "404", description = "Referral or question group not found", content = [Content(mediaType = "application/json")]),
     ],
   )
   @GetMapping("/bff/referral/{caseReference}/report/jcs/questions/{ordinal}")
   fun getJcsQuestions(@PathVariable caseReference: String, @PathVariable ordinal: Int): ResponseEntity<QuestionGroupBffDto> {
     referralLookupService.findByCaseIdentifier(caseReference)
-    val group = reportsService.getQuestionGroup()
-    return ResponseEntity.ok(QuestionGroupBffDto.from(group))
+    return ResponseEntity.ok(dttService.getQuestionGroup(ordinal))
   }
 
   @Operation(summary = "Get the current DTT check-your-answers structure for a referral")

@@ -8,12 +8,14 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttQuestionAnswerType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmission
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmissionScore
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmittedFreeTextAnswer
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmittedMultipleChoiceAnswer
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferenceDttVersion
+import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.DttSubmissionRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferenceDttVersionRepository
 import java.time.Clock
@@ -40,6 +42,15 @@ class DttService(
     if (request.versionId != version.id) throw ValidationException("DTT version is not the current active version")
     val submission = submitter.submit(referral.id, version, request.answers, submittedBy)
     return DttSubmissionResponse(submission.id, version.id)
+  }
+
+  @Transactional
+  fun getQuestionGroup(ordinal: Int): QuestionGroupBffDto {
+    val groups = versionSelector.currentVersion().groups
+    val group = groups.firstOrNull { it.orderNumber == ordinal }
+      ?: throw NotFoundException("No JCS question group found for ordinal $ordinal")
+    val next = groups.filter { it.orderNumber > ordinal }.minOfOrNull { it.orderNumber }
+    return QuestionGroupBffDto.from(group, next)
   }
 }
 
