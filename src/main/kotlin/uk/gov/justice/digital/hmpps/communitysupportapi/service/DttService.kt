@@ -45,12 +45,12 @@ class DttService(
   }
 
   @Transactional
-  fun getQuestionGroup(ordinal: Int): QuestionGroupBffDto {
+  fun getQuestionGroup(ordinal: Int, fullName: String?): QuestionGroupBffDto {
     val groups = versionSelector.currentVersion().groups
     val group = groups.firstOrNull { it.orderNumber == ordinal }
       ?: throw NotFoundException("No JCS question group found for ordinal $ordinal")
     val next = groups.filter { it.orderNumber > ordinal }.minOfOrNull { it.orderNumber }
-    return QuestionGroupBffDto.from(group, next)
+    return QuestionGroupBffDto.from(group, next, fullName)
   }
 }
 

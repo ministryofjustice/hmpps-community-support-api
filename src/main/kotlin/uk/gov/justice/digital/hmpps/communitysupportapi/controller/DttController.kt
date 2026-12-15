@@ -68,8 +68,11 @@ class DttController(
   )
   @GetMapping("/bff/referral/{caseReference}/report/jcs/questions/{ordinal}")
   fun getJcsQuestions(@PathVariable caseReference: String, @PathVariable ordinal: Int): ResponseEntity<QuestionGroupBffDto> {
-    referralLookupService.findByCaseIdentifier(caseReference)
-    return ResponseEntity.ok(dttService.getQuestionGroup(ordinal))
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val person = personRepository.findById(referral.personId)
+      .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }
+    val fullName = "${person.firstName} ${person.lastName}"
+    return ResponseEntity.ok(dttService.getQuestionGroup(ordinal, fullName))
   }
 
   @Operation(summary = "Get the current DTT check-your-answers structure for a referral")

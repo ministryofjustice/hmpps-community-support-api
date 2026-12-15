@@ -29,10 +29,10 @@ data class QuestionGroupBffDto(
   )
 
   companion object {
-    fun from(group: ReferenceDttQuestionGroup, next: Int?): QuestionGroupBffDto = QuestionGroupBffDto(
+    fun from(group: ReferenceDttQuestionGroup, next: Int?, fullName: String?): QuestionGroupBffDto = QuestionGroupBffDto(
       next = next,
       groupName = group.title,
-      description = group.description,
+      description = group.description?.replace("{{ fullName }}", fullName.orEmpty()),
       questions = group.questions.sortedBy { it.orderNumber }.map { it.toDto() },
     )
   }
