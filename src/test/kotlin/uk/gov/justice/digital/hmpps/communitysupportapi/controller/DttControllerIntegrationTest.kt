@@ -166,7 +166,6 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     }
   }
 
-
   @Test
   fun `saves complete answers for the latest active version`() {
     jdbc.update("INSERT INTO reference_dtt_version (id, active_from) VALUES (?, CURRENT_DATE + 1)", futureVersionId)
