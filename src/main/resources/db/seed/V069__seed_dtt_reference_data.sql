@@ -10,7 +10,8 @@ VALUES
     ('dd710000-0000-4000-8000-000000000006', 'dd700000-0000-4000-8000-000000000001', 'Personal capital strengths', NULL, 4),
     ('dd710000-0000-4000-8000-000000000001', 'dd700000-0000-4000-8000-000000000001', 'Social capital statements', 'Answer yes or no based on {{ fullName }}''s answers', 5),
     ('dd710000-0000-4000-8000-000000000002', 'dd700000-0000-4000-8000-000000000001', 'Social capital strengths', NULL, 6),
-    ('dd710000-0000-4000-8000-000000000007', 'dd700000-0000-4000-8000-000000000001', 'Community capital statements', 'Answer yes or no based on {{ fullName }}''s answers', 7)
+    ('dd710000-0000-4000-8000-000000000007', 'dd700000-0000-4000-8000-000000000001', 'Community capital statements', 'Answer yes or no based on {{ fullName }}''s answers', 7),
+    ('dd710000-0000-4000-8000-000000000008', 'dd700000-0000-4000-8000-000000000001', 'Community capital strengths', NULL, 8)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO reference_dtt_question (id, group_id, text, hint, error_message, order_number, answer_type)
@@ -51,6 +52,7 @@ VALUES
     ('dd720000-0000-4000-8000-000000000047', 'dd710000-0000-4000-8000-000000000007', 'I have access to opportunities for career development', 'For example, job opportunities, volunteering or apprenticeships', 'Select yes if they have access to opportunities for career development', 10, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000048', 'dd710000-0000-4000-8000-000000000007', 'I am registered with a GP or dentist', NULL, 'Select yes if they are registered with a GP or dentist', 11, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000049', 'dd710000-0000-4000-8000-000000000007', 'I need (additional) support from (at least one of) housing services, education services, employment services or legal services', NULL, 'Select yes if they need additional support from at least one of housing, education, employment or legal services', 12, 'RADIO'),
+    ('dd720000-0000-4000-8000-000000000050', 'dd710000-0000-4000-8000-000000000008', 'What do you see as your main strengths in terms of your memberships of groups and societies?', NULL, 'Enter their main strengths in terms of their membership of groups and societies', 1, 'FREE_TEXT'),
     ('dd720000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000001', 'I am happy with my social life', NULL, 'Select yes if they are happy with their social life', 1, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000002', 'dd710000-0000-4000-8000-000000000001', 'I have a special person that I can share my joys and sorrows with', NULL, 'Select yes if they have a special person that they can share their joys and sorrows with', 2, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000003', 'dd710000-0000-4000-8000-000000000001', 'I am in a relationship that makes me feel unsafe', NULL, 'Select yes if they are in a relationship that makes them feel unsafe', 3, 'RADIO'),

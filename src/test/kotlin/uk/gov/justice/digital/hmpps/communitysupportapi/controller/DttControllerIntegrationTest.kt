@@ -179,9 +179,9 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     val response = getCheckAnswers().expectStatus().isOk.expectBody<DttCheckAnswersBffDto>().returnResult().responseBody!!
 
     response.versionId shouldBe versionId
-    response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Wellbeing", "Personal capital statements", "Personal capital strengths", "Social capital statements", "Social capital strengths", "Community capital statements")
+    response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Wellbeing", "Personal capital statements", "Personal capital strengths", "Social capital statements", "Social capital strengths", "Community capital statements", "Community capital strengths")
     val rows = response.summaryLists.flatMap { it.rows }
-    rows.map { it.questionId } shouldBe ((14..37) + (1..13) + (38..49)).map {
+    rows.map { it.questionId } shouldBe ((14..37) + (1..13) + (38..50)).map {
       UUID.fromString("dd720000-0000-4000-8000-${it.toString().padStart(12, '0')}")
     }
     rows.map { it.key.text } shouldBe listOf(
@@ -234,8 +234,9 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       "I have access to opportunities for career development",
       "I am registered with a GP or dentist",
       "I need (additional) support from (at least one of) housing services, education services, employment services or legal services",
+      "What do you see as your main strengths in terms of your memberships of groups and societies?",
     )
-    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 1, 12, 1, 12)
+    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 1, 12, 1, 12, 1)
     jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
 
     getCheckAnswers().expectStatus().isOk.expectBody()
