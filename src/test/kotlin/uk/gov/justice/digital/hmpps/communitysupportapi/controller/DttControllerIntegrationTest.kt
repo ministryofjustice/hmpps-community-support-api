@@ -144,7 +144,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       .returnResult().responseBody!!
 
     assertThat(group.groupName).isEqualTo("Social capital strengths")
-    assertThat(group.next).isNull()
+    assertThat(group.next).isEqualTo(7)
     assertThat(group.questions).hasSize(1)
   }
 
@@ -179,9 +179,9 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     val response = getCheckAnswers().expectStatus().isOk.expectBody<DttCheckAnswersBffDto>().returnResult().responseBody!!
 
     response.versionId shouldBe versionId
-    response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Wellbeing", "Personal capital statements", "Personal capital strengths", "Social capital statements", "Social capital strengths")
+    response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Wellbeing", "Personal capital statements", "Personal capital strengths", "Social capital statements", "Social capital strengths", "Community capital statements")
     val rows = response.summaryLists.flatMap { it.rows }
-    rows.map { it.questionId } shouldBe ((14..37) + (1..13)).map {
+    rows.map { it.questionId } shouldBe ((14..37) + (1..13) + (38..49)).map {
       UUID.fromString("dd720000-0000-4000-8000-${it.toString().padStart(12, '0')}")
     }
     rows.map { it.key.text } shouldBe listOf(
@@ -222,8 +222,20 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       "I have lots of close friends",
       "My friends are a barrier to my goals and ambitions",
       "What do you see as your main strengths in terms of your social networks and supports that will help you?",
+      "I know a lot of people in my community",
+      "I do structured activities in my neighbourhood at least once a week",
+      "I have been involved in work, training, education or volunteering in the last three months",
+      "I need help with managing my money",
+      "I am proud to be a part of the community I live in",
+      "I belong to a number of groups in my local community",
+      "I have been homeless or at risk of being homeless in the last three months",
+      "I need professional support to achieve stable housing",
+      "I am happy dealing with a range of professional people",
+      "I have access to opportunities for career development",
+      "I am registered with a GP or dentist",
+      "I need (additional) support from (at least one of) housing services, education services, employment services or legal services",
     )
-    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 1, 12, 1)
+    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 1, 12, 1, 12)
     jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
 
     getCheckAnswers().expectStatus().isOk.expectBody()
@@ -281,7 +293,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
 
     response.versionId shouldBe versionId
     jdbc.queryForObject("SELECT created_by FROM dtt_submission WHERE id = ? AND referral_id = ?", String::class.java, response.id, referralId) shouldBe "test-user"
-    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?", Int::class.java, response.id) shouldBe 33
+    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?", Int::class.java, response.id) shouldBe 45
     jdbc.queryForObject("SELECT free_text FROM dtt_submitted_free_text_answer WHERE submission_id = ?", String::class.java, response.id) shouldBe "Family support"
     val savedChoiceIds = jdbc.queryForList(
       "SELECT possible_answer_id FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?",
