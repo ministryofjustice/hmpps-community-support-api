@@ -68,7 +68,6 @@ class DttService(
     val submission = submitter.submit(referral.id, version, request.answers, submittedBy)
     return DttSubmissionResponse(submission.id, version.id)
   }
-
 }
 
 @Component
