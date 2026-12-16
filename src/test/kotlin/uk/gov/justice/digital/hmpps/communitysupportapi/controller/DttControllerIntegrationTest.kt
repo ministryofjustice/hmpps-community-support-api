@@ -15,13 +15,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.reactive.server.expectBody
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
-import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReportsService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 import java.util.UUID
 
@@ -31,9 +31,6 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var jdbc: JdbcTemplate
-
-  @Autowired
-  private lateinit var reportsService: ReportsService
 
   @MockitoBean
   private lateinit var userMapper: UserMapper
@@ -84,6 +81,11 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     .bodyValue(request)
     .exchange()
 
+  private fun getCheckAnswers() = webTestClient.get()
+    .uri("/bff/referral/$referralReference/report/jcs/check-answers")
+    .headers(setAuthorisation())
+    .exchange()
+
   @Test
   fun `should return unauthorized without a token`() {
     assertUnauthorized(GET, "/bff/referral/AB1234CD/report/add/jcs")
@@ -113,7 +115,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
   }
 
   @Test
-  fun `should return one stub JCS question with two answers`() {
+  fun `should return the seeded JCS question group with its questions and answers`() {
     val group = webTestClient.get()
       .uri("/bff/referral/$referralReference/report/jcs/questions/1")
       .headers(setAuthorisation())
@@ -123,19 +125,127 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       .returnResult().responseBody!!
 
     assertThat(group.groupName).isEqualTo("Social capital statements")
-    assertThat(group.ordinal).isEqualTo(1)
-    assertThat(group.size).isEqualTo(1)
-    assertThat(group.questions).hasSize(1)
-    assertThat(group.questions.single().possibleAnswers?.map { it.value }).containsExactly("Yes", "No")
+    assertThat(group.next).isEqualTo(2)
+    assertThat(group.questions).hasSize(12)
+    assertThat(group.description).isEqualTo("Answer yes or no based on John Smith's answers")
+    val firstQuestion = group.questions.first()
+    assertThat(firstQuestion.id).isEqualTo(UUID.fromString("dd720000-0000-4000-8000-000000000001"))
+    assertThat(firstQuestion.possibleAnswers.map { it.value }).containsExactly("Yes", "No")
   }
 
   @Test
-  fun `question group mapping accepts a missing error message`() {
-    val group = reportsService.getQuestionGroup()
-    val question = group.questions.single().copy(errorMessage = null)
-    val response = QuestionGroupBffDto.from(group.copy(questions = mutableListOf(question)), 1)
+  fun `should return the seeded free text JCS question group for ordinal 2`() {
+    val group = webTestClient.get()
+      .uri("/bff/referral/$referralReference/report/jcs/questions/2")
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<QuestionGroupBffDto>()
+      .returnResult().responseBody!!
 
-    response.questions.single().errorMessage shouldBe null
+    assertThat(group.groupName).isEqualTo("Social capital strengths")
+    assertThat(group.next).isNull()
+    assertThat(group.questions).hasSize(1)
+  }
+
+  @Test
+  fun `should return not found for an unknown JCS question group ordinal`() {
+    assertNotFound(GET, "/bff/referral/$referralReference/report/jcs/questions/99")
+  }
+
+  @Test
+  fun `question group accepts a missing error message`() {
+    val questionId = UUID.fromString("dd720000-0000-4000-8000-000000000001")
+    val originalMessage = jdbc.queryForObject("SELECT error_message FROM reference_dtt_question WHERE id = ?", String::class.java, questionId)
+    jdbc.update("UPDATE reference_dtt_question SET error_message = NULL WHERE id = ?", questionId) shouldBe 1
+    try {
+      val group = webTestClient.get()
+        .uri("/bff/referral/$referralReference/report/jcs/questions/1")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<QuestionGroupBffDto>()
+        .returnResult().responseBody!!
+
+      group.questions.first().errorMessage shouldBe null
+    } finally {
+      jdbc.update("UPDATE reference_dtt_question SET error_message = ? WHERE id = ?", originalMessage, questionId)
+    }
+  }
+
+  @Test
+  fun `returns ordered check answers questions for the current version without creating a submission`() {
+    jdbc.update("INSERT INTO reference_dtt_version (id, active_from) VALUES (?, CURRENT_DATE + 1)", futureVersionId)
+    val response = getCheckAnswers().expectStatus().isOk.expectBody<DttCheckAnswersBffDto>().returnResult().responseBody!!
+
+    response.versionId shouldBe versionId
+    response.summaryLists.map { it.title } shouldBe listOf("Social capital statements", "Social capital strengths")
+    val rows = response.summaryLists.flatMap { it.rows }
+    rows.map { it.questionId } shouldBe (1..13).map {
+      UUID.fromString("dd720000-0000-4000-8000-${it.toString().padStart(12, '0')}")
+    }
+    rows.map { it.key.text } shouldBe listOf(
+      "I am happy with my social life",
+      "I have a special person that I can share my joys and sorrows with",
+      "I am in a relationship that makes me feel unsafe",
+      "I need professional help with relationships",
+      "I feel isolated",
+      "I am satisfied with my involvement with my family",
+      "I get the emotional help and support I need from my family",
+      "My family are a barrier to my wellbeing",
+      "I need support in improving my family relationships",
+      "I get lots of support from my friends",
+      "I have lots of close friends",
+      "My friends are a barrier to my goals and ambitions",
+      "What do you see as your main strengths in terms of your social networks and supports that will help you?",
+    )
+    response.summaryLists.map { it.rows.size } shouldBe listOf(12, 1)
+    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
+
+    getCheckAnswers().expectStatus().isOk.expectBody()
+      .jsonPath("$.summaryLists[0].rows[0].key.text").isEqualTo("I am happy with my social life")
+      .jsonPath("$.summaryLists[0].rows[0].questionId").isEqualTo(rows.first().questionId.toString())
+      .jsonPath("$.summaryLists[0].rows[0].value").doesNotExist()
+      .jsonPath("$.summaryLists[0].rows[0].key.html").doesNotExist()
+  }
+
+  @Test
+  fun `uses questions from the most recent active version in reference order`() {
+    val activeVersionId = UUID.randomUUID()
+    val firstGroupId = UUID.randomUUID()
+    val secondGroupId = UUID.randomUUID()
+    val firstQuestionId = UUID.randomUUID()
+    val secondQuestionId = UUID.randomUUID()
+    val thirdQuestionId = UUID.randomUUID()
+    try {
+      jdbc.update("INSERT INTO reference_dtt_version (id, active_from) VALUES (?, CURRENT_DATE)", activeVersionId)
+      jdbc.update("INSERT INTO reference_dtt_version (id, active_from) VALUES (?, CURRENT_DATE + 1)", futureVersionId)
+      jdbc.update("INSERT INTO reference_dtt_question_group (id, version_id, title, order_number) VALUES (?, ?, 'Second group', 2)", secondGroupId, activeVersionId)
+      jdbc.update("INSERT INTO reference_dtt_question_group (id, version_id, title, order_number) VALUES (?, ?, 'First group', 1)", firstGroupId, activeVersionId)
+      jdbc.update("INSERT INTO reference_dtt_question (id, group_id, text, order_number, answer_type) VALUES (?, ?, 'Second question', 2, 'FREE_TEXT')", secondQuestionId, firstGroupId)
+      jdbc.update("INSERT INTO reference_dtt_question (id, group_id, text, order_number, answer_type) VALUES (?, ?, 'First question', 1, 'FREE_TEXT')", firstQuestionId, firstGroupId)
+      jdbc.update("INSERT INTO reference_dtt_question (id, group_id, text, order_number, answer_type) VALUES (?, ?, 'Third question', 1, 'FREE_TEXT')", thirdQuestionId, secondGroupId)
+
+      val response = getCheckAnswers().expectStatus().isOk.expectBody<DttCheckAnswersBffDto>().returnResult().responseBody!!
+      response.versionId shouldBe activeVersionId
+      response.summaryLists.map { it.title } shouldBe listOf("First group", "Second group")
+      response.summaryLists.map { list -> list.rows.map { it.questionId to it.key.text } } shouldBe listOf(
+        listOf(firstQuestionId to "First question", secondQuestionId to "Second question"),
+        listOf(thirdQuestionId to "Third question"),
+      )
+    } finally {
+      jdbc.update("DELETE FROM reference_dtt_question WHERE group_id IN (?, ?)", firstGroupId, secondGroupId)
+      jdbc.update("DELETE FROM reference_dtt_question_group WHERE version_id = ?", activeVersionId)
+      jdbc.update("DELETE FROM reference_dtt_version WHERE id = ?", activeVersionId)
+    }
+  }
+
+  @Test
+  fun `check answers requires authorization and an existing referral`() {
+    val checkAnswersUri = "/bff/referral/$referralReference/report/jcs/check-answers"
+    assertUnauthorized(GET, checkAnswersUri)
+    assertForbiddenWrongRole(GET, checkAnswersUri)
+    assertNotFound(GET, "/bff/referral/ZZ9999ZZ/report/jcs/check-answers")
   }
 
   @Test

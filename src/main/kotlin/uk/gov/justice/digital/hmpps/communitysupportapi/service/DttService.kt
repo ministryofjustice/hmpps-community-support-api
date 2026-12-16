@@ -1,19 +1,24 @@
 package uk.gov.justice.digital.hmpps.communitysupportapi.service
 
-import jakarta.transaction.Transactional
 import jakarta.validation.ValidationException
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttQuestionAnswerType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmission
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmissionScore
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmittedFreeTextAnswer
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmittedMultipleChoiceAnswer
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferenceDttVersion
+import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.DttSubmissionRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferenceDttVersionRepository
 import java.time.Clock
 import java.time.LocalDate
@@ -25,7 +30,36 @@ class DttService(
   private val referralLookupService: ReferralLookupService,
   private val versionSelector: DttVersionSelector,
   private val submitter: DttSubmitter,
+  private val personRepository: PersonRepository,
 ) {
+  @Transactional(readOnly = true)
+  fun getStartJcsReportPageDetails(caseReference: String): JcsStartBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val person = personRepository.findById(referral.personId)
+      .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }
+
+    return JcsStartBffDto(firstName = person.firstName)
+  }
+
+  @Transactional(readOnly = true)
+  fun getQuestionGroup(caseReference: String, ordinal: Int): QuestionGroupBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val person = personRepository.findById(referral.personId)
+      .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }
+    val fullName = "${person.firstName} ${person.lastName}"
+    val groups = versionSelector.currentVersion().groups
+    val group = groups.firstOrNull { it.orderNumber == ordinal }
+      ?: throw NotFoundException("No JCS question group found for ordinal $ordinal")
+    val next = groups.filter { it.orderNumber > ordinal }.minOfOrNull { it.orderNumber }
+    return QuestionGroupBffDto.from(group, next, fullName)
+  }
+
+  @Transactional(readOnly = true)
+  fun checkAnswers(caseReference: String): DttCheckAnswersBffDto {
+    referralLookupService.findByCaseIdentifier(caseReference)
+    return DttCheckAnswersBffDto.from(versionSelector.currentVersion())
+  }
+
   @Transactional
   fun submit(referralReference: String, request: DttSubmissionRequest, submittedBy: String): DttSubmissionResponse {
     val referral = referralLookupService.findByCaseIdentifier(referralReference)
@@ -53,7 +87,7 @@ class DttSubmitter(
     if (answers.map { it.questionId }.distinct().size != answers.size) throw ValidationException("Duplicate DTT question answers")
     val answeredIds = answers.map { it.questionId }.toSet()
     if (!questions.keys.containsAll(answeredIds)) throw ValidationException("Question does not belong to the current DTT version")
-    if (questions.values.any { it.answerType == DttQuestionAnswerType.CHOICE && it.id !in answeredIds }) {
+    if (questions.values.any { (it.answerType == DttQuestionAnswerType.RADIO || it.answerType == DttQuestionAnswerType.DROPDOWN) && it.id !in answeredIds }) {
       throw ValidationException("All DTT choice questions must be answered")
     }
 
@@ -63,7 +97,7 @@ class DttSubmitter(
     answers.forEach { answer ->
       val question = questions.getValue(answer.questionId)
       when (question.answerType) {
-        DttQuestionAnswerType.CHOICE -> {
+        DttQuestionAnswerType.RADIO, DttQuestionAnswerType.DROPDOWN -> {
           val choice = question.possibleAnswers.singleOrNull { it.id == answer.possibleAnswerId }
           if (choice == null || answer.freeText != null) throw ValidationException("Invalid choice for DTT question ${question.id}")
           val score = choice.answerScore ?: throw IllegalStateException("Missing DTT scoring rule for choice ${choice.id}")
