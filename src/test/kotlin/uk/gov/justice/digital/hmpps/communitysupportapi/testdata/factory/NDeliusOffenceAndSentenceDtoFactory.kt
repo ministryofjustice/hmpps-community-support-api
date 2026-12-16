@@ -41,7 +41,7 @@ class NDeliusOffenceAndSentenceDtoFactory : TestEntityFactory<NDeliusOffenceAndS
           "code": "${outcome.code}",
           "description": "${outcome.description}"
         },
-        "sentenceEndDate": "$sentenceEndDate"
+        "sentenceEndDate": ${sentenceEndDate?.let { "\"$it\"" } ?: "null"}
       }
   """.trimIndent()
 }

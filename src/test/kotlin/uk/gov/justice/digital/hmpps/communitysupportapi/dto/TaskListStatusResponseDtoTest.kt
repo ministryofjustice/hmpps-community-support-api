@@ -3,6 +3,7 @@ package uk.gov.justice.digital.hmpps.communitysupportapi.dto
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import uk.gov.justice.digital.hmpps.communitysupportapi.datafetcher.DraftReferralTaskListData
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.CommunityManagerDetailsDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.CommunityManagerDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.delius.CommunityManagerNameDto
@@ -49,14 +50,14 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted for checkRiskInformationCompleted when no risk info exists`() {
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, null, null)
+      val result = buildTaskListStatus()
 
       result.checkRiskInformationStatus shouldBe TaskListStatusItem.notStarted()
     }
 
     @Test
     fun `returns completed for checkRiskInformationCompleted when risk info exists`() {
-      val result = TaskListStatusResponseDto.from(referral, person, null, buildRiskInfo(), null, null)
+      val result = buildTaskListStatus(riskInformation = buildRiskInfo())
 
       result.checkRiskInformationStatus shouldBe TaskListStatusItem.completed()
     }
@@ -67,7 +68,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when no additionalSupportNeeds record exists`() {
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, null, null)
+      val result = buildTaskListStatus()
 
       result.addAdditionalSupportNeedsStatus shouldBe TaskListStatusItem.notStarted()
     }
@@ -76,7 +77,7 @@ class TaskListStatusResponseDtoTest {
     fun `returns notStarted when additionalSupportNeeded is null`() {
       val supportNeeds = buildSupportNeeds(additionalSupportNeeded = null, interpreterNeeded = null)
 
-      val result = TaskListStatusResponseDto.from(referral, person, supportNeeds, null, null, null)
+      val result = buildTaskListStatus(additionalSupportNeeds = supportNeeds)
 
       result.addAdditionalSupportNeedsStatus shouldBe TaskListStatusItem.notStarted()
     }
@@ -85,7 +86,7 @@ class TaskListStatusResponseDtoTest {
     fun `returns notStarted when additionalSupportNeeded is true but interpreterNeeded is null`() {
       val supportNeeds = buildSupportNeeds(additionalSupportNeeded = true, interpreterNeeded = null)
 
-      val result = TaskListStatusResponseDto.from(referral, person, supportNeeds, null, null, null)
+      val result = buildTaskListStatus(additionalSupportNeeds = supportNeeds)
 
       result.addAdditionalSupportNeedsStatus shouldBe TaskListStatusItem.notStarted()
     }
@@ -94,7 +95,7 @@ class TaskListStatusResponseDtoTest {
     fun `returns completed when additionalSupportNeeded is true and interpreterNeeded is false`() {
       val supportNeeds = buildSupportNeeds(additionalSupportNeeded = true, interpreterNeeded = false)
 
-      val result = TaskListStatusResponseDto.from(referral, person, supportNeeds, null, null, null)
+      val result = buildTaskListStatus(additionalSupportNeeds = supportNeeds)
 
       result.addAdditionalSupportNeedsStatus shouldBe TaskListStatusItem.completed()
     }
@@ -103,7 +104,7 @@ class TaskListStatusResponseDtoTest {
     fun `returns completed when additionalSupportNeeded is false and interpreterNeeded is false`() {
       val supportNeeds = buildSupportNeeds(additionalSupportNeeded = false, interpreterNeeded = false)
 
-      val result = TaskListStatusResponseDto.from(referral, person, supportNeeds, null, null, null)
+      val result = buildTaskListStatus(additionalSupportNeeds = supportNeeds)
 
       result.addAdditionalSupportNeedsStatus shouldBe TaskListStatusItem.completed()
     }
@@ -112,7 +113,7 @@ class TaskListStatusResponseDtoTest {
     fun `returns completed when both additionalSupportNeeded and interpreterNeeded are true`() {
       val supportNeeds = buildSupportNeeds(additionalSupportNeeded = true, interpreterNeeded = true)
 
-      val result = TaskListStatusResponseDto.from(referral, person, supportNeeds, null, null, null)
+      val result = buildTaskListStatus(additionalSupportNeeds = supportNeeds)
 
       result.addAdditionalSupportNeedsStatus shouldBe TaskListStatusItem.completed()
     }
@@ -123,7 +124,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when no criminogenicNeeds record exists`() {
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, null, null)
+      val result = buildTaskListStatus()
 
       result.selectThePersonsNeedsStatus shouldBe TaskListStatusItem.notStarted()
     }
@@ -141,7 +142,7 @@ class TaskListStatusResponseDtoTest {
         hasThinkingBehavioursAttitudeNeeds = false,
       )
 
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, criminogenicNeeds, null)
+      val result = buildTaskListStatus(criminogenicNeeds = criminogenicNeeds)
 
       result.selectThePersonsNeedsStatus shouldBe TaskListStatusItem.completed()
     }
@@ -153,7 +154,7 @@ class TaskListStatusResponseDtoTest {
         accommodationDetails = "Needs stable accommodation",
       )
 
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, criminogenicNeeds, null)
+      val result = buildTaskListStatus(criminogenicNeeds = criminogenicNeeds)
 
       result.selectThePersonsNeedsStatus shouldBe TaskListStatusItem.completed()
     }
@@ -168,7 +169,7 @@ class TaskListStatusResponseDtoTest {
         hasDrugUseNeeds = false,
       )
 
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, criminogenicNeeds, null)
+      val result = buildTaskListStatus(criminogenicNeeds = criminogenicNeeds)
 
       result.selectThePersonsNeedsStatus shouldBe TaskListStatusItem.completed()
     }
@@ -179,7 +180,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when no communityServiceProvider exists`() {
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, null, null)
+      val result = buildTaskListStatus()
 
       result.selectAnAreaForReferralStatus shouldBe TaskListStatusItem.notStarted()
     }
@@ -188,7 +189,7 @@ class TaskListStatusResponseDtoTest {
     fun `returns completed when communityServiceProvider exists`() {
       val communityServiceProvider = buildCommunityServiceProvider()
 
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, null, communityServiceProvider)
+      val result = buildTaskListStatus(communityServiceProvider = communityServiceProvider)
 
       result.selectAnAreaForReferralStatus shouldBe TaskListStatusItem.completed()
     }
@@ -199,22 +200,17 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when no target date or reason exists`() {
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, null, null)
+      val result = buildTaskListStatus()
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.notStarted()
     }
 
     @Test
     fun `returns notStarted when only target date exists`() {
-      val result = TaskListStatusResponseDto.from(
-        buildReferralWithAdditionalInformation(
+      val result = buildTaskListStatus(
+        referral = buildReferralWithAdditionalInformation(
           targetServiceCompletionDate = OffsetDateTime.now(),
         ),
-        person,
-        null,
-        null,
-        null,
-        null,
       )
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.notStarted()
@@ -222,15 +218,10 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when only reason exists`() {
-      val result = TaskListStatusResponseDto.from(
-        buildReferralWithAdditionalInformation(
+      val result = buildTaskListStatus(
+        referral = buildReferralWithAdditionalInformation(
           targetServiceCompletionDateReason = "Some reason",
         ),
-        person,
-        null,
-        null,
-        null,
-        null,
       )
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.notStarted()
@@ -238,15 +229,10 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when only service days exists`() {
-      val result = TaskListStatusResponseDto.from(
-        buildReferralWithAdditionalInformation(
+      val result = buildTaskListStatus(
+        referral = buildReferralWithAdditionalInformation(
           serviceDays = 20,
         ),
-        person,
-        null,
-        null,
-        null,
-        null,
       )
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.notStarted()
@@ -254,16 +240,11 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when target date and reason exist without service days`() {
-      val result = TaskListStatusResponseDto.from(
-        buildReferralWithAdditionalInformation(
+      val result = buildTaskListStatus(
+        referral = buildReferralWithAdditionalInformation(
           targetServiceCompletionDate = OffsetDateTime.now(),
           targetServiceCompletionDateReason = "Some reason",
         ),
-        person,
-        null,
-        null,
-        null,
-        null,
       )
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.notStarted()
@@ -271,16 +252,11 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when target date and service days exist without reason`() {
-      val result = TaskListStatusResponseDto.from(
-        buildReferralWithAdditionalInformation(
+      val result = buildTaskListStatus(
+        referral = buildReferralWithAdditionalInformation(
           targetServiceCompletionDate = OffsetDateTime.now(),
           serviceDays = 20,
         ),
-        person,
-        null,
-        null,
-        null,
-        null,
       )
 
       result.addAdditionalInformationStatus shouldBe TaskListStatusItem.notStarted()
@@ -288,16 +264,11 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns notStarted when hasAdditionalInformationForTheDeliveryPartner doesn't exist`() {
-      val result = TaskListStatusResponseDto.from(
-        buildReferralWithAdditionalInformation(
+      val result = buildTaskListStatus(
+        referral = buildReferralWithAdditionalInformation(
           targetServiceCompletionDateReason = "Some reason",
           serviceDays = 20,
         ),
-        person,
-        null,
-        null,
-        null,
-        null,
         offenceSentence = buildOffenceSentence(),
       )
 
@@ -306,18 +277,13 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns completed when all additional information fields exist`() {
-      val result = TaskListStatusResponseDto.from(
-        buildReferralWithAdditionalInformation(
+      val result = buildTaskListStatus(
+        referral = buildReferralWithAdditionalInformation(
           targetServiceCompletionDate = OffsetDateTime.now(),
           targetServiceCompletionDateReason = "Some reason",
           serviceDays = 20,
           hasAdditionalInformationForTheDeliveryPartner = true,
         ),
-        person,
-        null,
-        null,
-        null,
-        null,
         offenceSentence = buildOffenceSentence(),
       )
 
@@ -330,19 +296,13 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns addMainPointOfContactCompleted as notStarted and checkProbationPractitionerDetailsCompleted as null when no probation practitioner details found`() {
-      val result = TaskListStatusResponseDto.from(referral, person, null, null, null, null, communityManager = null)
+      val result = buildTaskListStatus(communityManager = null)
       result.contactDetailsStatus shouldBe ContactDetailsDto(false, TaskListStatusItem.notStarted())
     }
 
     @Test
     fun `returns checkProbationPractitionerDetailsCompleted as notStarted and addMainPointOfContactCompleted as null when probation practitioner details found but not saved`() {
-      val result = TaskListStatusResponseDto.from(
-        referral,
-        person,
-        null,
-        null,
-        null,
-        null,
+      val result = buildTaskListStatus(
         communityManager = buildCommunityManager(),
         probationPractitionerDetails = null,
       )
@@ -352,13 +312,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns checkProbationPractitionerDetailsCompleted as completed and addMainPointOfContactCompleted as null when probation practitioner details found and saved`() {
-      val result = TaskListStatusResponseDto.from(
-        referral,
-        person,
-        null,
-        null,
-        null,
-        null,
+      val result = buildTaskListStatus(
         communityManager = buildCommunityManager(),
         probationPractitionerDetails = buildSavedProbationPractitionerDetails(),
       )
@@ -368,13 +322,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns checkProbationPractitionerDetailsCompleted as null and addMainPointOfContactCompleted as completed when saved details found but not correct`() {
-      val result = TaskListStatusResponseDto.from(
-        referral,
-        person,
-        null,
-        null,
-        null,
-        null,
+      val result = buildTaskListStatus(
         communityManager = buildCommunityManager(),
         probationPractitionerDetails = buildSavedProbationPractitionerDetails(ppDetailsFoundAndCorrect = false),
       )
@@ -384,13 +332,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns checkProbationPractitionerDetailsCompleted as completed and addMainPointOfContactCompleted as null when saved details found and correct`() {
-      val result = TaskListStatusResponseDto.from(
-        referral,
-        person,
-        null,
-        null,
-        null,
-        null,
+      val result = buildTaskListStatus(
         communityManager = buildCommunityManager(),
         probationPractitionerDetails = buildSavedProbationPractitionerDetails(ppDetailsFoundAndCorrect = true),
       )
@@ -400,13 +342,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns checkProbationPractitionerDetailsCompleted as completed when saved details found and ppDetailsFoundAndCorrect is null`() {
-      val result = TaskListStatusResponseDto.from(
-        referral,
-        person,
-        null,
-        null,
-        null,
-        null,
+      val result = buildTaskListStatus(
         communityManager = buildCommunityManager(),
         probationPractitionerDetails = buildSavedProbationPractitionerDetails(ppDetailsFoundAndCorrect = null),
       )
@@ -416,13 +352,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns checkProbationPractitionerDetailsCompleted as null and addMainPointOfContactCompleted as notStarted when community manager is unallocated and no details saved`() {
-      val result = TaskListStatusResponseDto.from(
-        referral,
-        person,
-        null,
-        null,
-        null,
-        null,
+      val result = buildTaskListStatus(
         communityManager = buildCommunityManager(forename = "Unallocated", surname = "Staff"),
         probationPractitionerDetails = null,
       )
@@ -432,13 +362,7 @@ class TaskListStatusResponseDtoTest {
 
     @Test
     fun `returns checkProbationPractitionerDetailsCompleted as null and addMainPointOfContactCompleted as completed when community manager is unallocated and details saved`() {
-      val result = TaskListStatusResponseDto.from(
-        referral,
-        person,
-        null,
-        null,
-        null,
-        null,
+      val result = buildTaskListStatus(
         communityManager = buildCommunityManager(forename = "Staff", surname = "UNALLOCATED"),
         probationPractitionerDetails = buildSavedProbationPractitionerDetails(),
       )
@@ -468,6 +392,30 @@ class TaskListStatusResponseDtoTest {
       item.tag shouldBe "govuk-tag--grey"
     }
   }
+
+  private fun buildTaskListStatus(
+    referral: Referral = this.referral,
+    person: Person = this.person,
+    additionalSupportNeeds: PersonAdditionalSupportNeeds? = null,
+    riskInformation: RiskInformation? = null,
+    criminogenicNeeds: ReferralCriminogenicNeeds? = null,
+    communityServiceProvider: ReferenceDataCommunityServiceProvider? = null,
+    probationPractitionerDetails: ProbationPractitionerDetails? = null,
+    offenceSentence: ReferralOffenceSentence? = null,
+    communityManager: CommunityManagerDto? = null,
+  ) = TaskListStatusResponseDto.from(
+    DraftReferralTaskListData(
+      referral = referral,
+      person = person,
+      additionalSupportNeeds = additionalSupportNeeds,
+      riskInformation = riskInformation,
+      criminogenicNeeds = criminogenicNeeds,
+      communityServiceProvider = communityServiceProvider,
+      probationPractitionerDetails = probationPractitionerDetails,
+      offenceSentence = offenceSentence,
+    ),
+    communityManager = communityManager,
+  )
 
   private fun buildSupportNeeds(additionalSupportNeeded: Boolean?, interpreterNeeded: Boolean?) = PersonAdditionalSupportNeeds(
     id = UUID.randomUUID(),

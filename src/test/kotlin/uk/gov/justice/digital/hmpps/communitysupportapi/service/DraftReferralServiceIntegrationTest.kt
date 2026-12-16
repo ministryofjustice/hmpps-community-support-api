@@ -5,6 +5,7 @@ import com.github.tomakehurst.wiremock.client.WireMock.get
 import com.github.tomakehurst.wiremock.client.WireMock.stubFor
 import com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo
+import jakarta.validation.ValidationException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Nested
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CodeDescriptionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.SelectionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ProbationPractitionerDetails
+import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferralOffenceSentence
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
@@ -26,6 +28,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.model.UpdateProbationPra
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.CommunityServiceProviderRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonAdditionalSupportNeedsRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ProbationPractitionerDetailsRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralOffenceSentenceRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralProviderAssignmentRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.ExternalApiResponse.CRN
@@ -63,6 +66,9 @@ class DraftReferralServiceIntegrationTest : IntegrationTestBase() {
 
   @Autowired
   private lateinit var referralRepository: ReferralRepository
+
+  @Autowired
+  private lateinit var referralOffenceSentenceRepository: ReferralOffenceSentenceRepository
 
   @Autowired
   private lateinit var probationPractitionerDetailsRepository: ProbationPractitionerDetailsRepository
@@ -443,6 +449,116 @@ class DraftReferralServiceIntegrationTest : IntegrationTestBase() {
       assertThat(updated?.phoneNumber).isEqualTo("0987654321")
       assertThat(updated?.updatedBy).isEqualTo(referralUser.id)
       assertThat(result.phoneNumber).isEqualTo("0987654321")
+    }
+  }
+
+  @Nested
+  inner class SentenceSelection {
+    @Test
+    fun `returns candidates including null dates without saving`() {
+      val referralUser = referralHelper.ensureReferralUser()
+      val person = referralHelper.createPerson()
+      val referral = referralHelper.createDraftReferral(person = person, createdBy = referralUser.id)
+      val jsonRecord = NDeliusOffenceAndSentenceDtoFactory()
+        .withEventId(1L)
+        .withOffence(CodeDescriptionDto("THEFT", "Theft"))
+        .withOffenceSubCategory(CodeDescriptionDto("SHOP", "Shoplifting"))
+        .withOutcome(CodeDescriptionDto("CO", "Community order"))
+        .withoutSentenceEndDate()
+        .createAsJson()
+
+      stubFor(
+        get(urlEqualTo("/case/$CRN/offence-and-sentence"))
+          .willReturn(
+            aResponse()
+              .withStatus(200)
+              .withHeader("Content-Type", "application/json")
+              .withBody("[$jsonRecord]"),
+          ),
+      )
+
+      val result = draftReferralService.getSentenceCandidates(referral.id)
+
+      assertThat(result.candidates.single().sentenceId).isEqualTo("1")
+      assertThat(result.candidates.single().sentenceEndDate).isNull()
+      assertThat(referralOffenceSentenceRepository.findByReferralId(referral.id)).isNull()
+    }
+
+    @Test
+    fun `changing selection keeps licence details`() {
+      val referralUser = referralHelper.ensureReferralUser()
+      val person = referralHelper.createPerson()
+      val referral = referralHelper.createDraftReferral(person = person, createdBy = referralUser.id)
+      val existing = referralOffenceSentenceRepository.save(
+        ReferralOffenceSentence(
+          id = UUID.randomUUID(),
+          referral = referral,
+          personId = person.id,
+          sentenceEventId = 1,
+          hasLicenceConditionsOrZones = true,
+          licenceConditionsOrZonesDetails = "Existing details",
+          createdAt = OffsetDateTime.now(),
+          createdBy = referralUser.id,
+        ),
+      )
+      val jsonRecord = NDeliusOffenceAndSentenceDtoFactory()
+        .withEventId(1L)
+        .withOffence(CodeDescriptionDto("THEFT", "Theft"))
+        .withOffenceSubCategory(CodeDescriptionDto("SHOP", "Shoplifting"))
+        .withOutcome(CodeDescriptionDto("CO", "Community order"))
+        .withoutSentenceEndDate()
+        .createAsJson()
+
+      stubFor(
+        get(urlEqualTo("/case/$CRN/offence-and-sentence"))
+          .willReturn(
+            aResponse()
+              .withStatus(200)
+              .withHeader("Content-Type", "application/json")
+              .withBody("[$jsonRecord]"),
+          ),
+      )
+
+      val result = draftReferralService.selectSentence(
+        referral.id,
+        referralUser.id,
+        "1",
+      )
+
+      assertThat(result.offenceSentenceInfo.sentenceId).isEqualTo("1")
+      assertThat(result.offenceSentenceInfo.licenceConditionsOrZonesDetails).isEqualTo("Existing details")
+      assertThat(referralOffenceSentenceRepository.findByReferralId(referral.id)?.id).isEqualTo(existing.id)
+    }
+
+    @Test
+    fun `rejects a sentence not returned for the person`() {
+      val referralUser = referralHelper.ensureReferralUser()
+      val person = referralHelper.createPerson()
+      val referral = referralHelper.createDraftReferral(person = person, createdBy = referralUser.id)
+      val jsonRecord = NDeliusOffenceAndSentenceDtoFactory()
+        .withEventId(1L)
+        .withOffence(CodeDescriptionDto("THEFT", "Theft"))
+        .withOffenceSubCategory(CodeDescriptionDto("SHOP", "Shoplifting"))
+        .withOutcome(CodeDescriptionDto("CO", "Community order"))
+        .withoutSentenceEndDate()
+        .createAsJson()
+
+      stubFor(
+        get(urlEqualTo("/case/$CRN/offence-and-sentence"))
+          .willReturn(
+            aResponse()
+              .withStatus(200)
+              .withHeader("Content-Type", "application/json")
+              .withBody("[$jsonRecord]"),
+          ),
+      )
+
+      assertThatThrownBy {
+        draftReferralService.selectSentence(referral.id, referralUser.id, "999")
+      }.isInstanceOf(ValidationException::class.java)
+        .hasMessage("Selected sentence is no longer available")
+
+      assertThat(referralOffenceSentenceRepository.findByReferralId(referral.id)).isNull()
     }
   }
 
