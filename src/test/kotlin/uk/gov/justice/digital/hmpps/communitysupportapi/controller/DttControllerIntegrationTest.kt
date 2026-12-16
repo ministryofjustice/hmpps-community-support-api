@@ -124,18 +124,19 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       .expectBody<QuestionGroupBffDto>()
       .returnResult().responseBody!!
 
-    assertThat(group.groupName).isEqualTo("Social capital statements")
+    assertThat(group.groupName).isEqualTo("Quality of life")
+    assertThat(group.description).isEqualTo("Based on {{ fullName }}'s responses, enter a score between 0 to 10 for how they are feeling today, where 0 means very poor and 10 means very good.")
     assertThat(group.next).isEqualTo(2)
-    assertThat(group.questions).hasSize(12)
+    assertThat(group.questions).hasSize(6)
     val firstQuestion = group.questions.first()
-    assertThat(firstQuestion.id).isEqualTo(UUID.fromString("dd720000-0000-4000-8000-000000000001"))
-    assertThat(firstQuestion.possibleAnswers.map { it.value }).containsExactly("Yes", "No")
+    assertThat(firstQuestion.id).isEqualTo(UUID.fromString("dd720000-0000-4000-8000-000000000014"))
+    assertThat(firstQuestion.possibleAnswers.map { it.value }).containsExactlyElementsOf((0..10).map { it.toString() })
   }
 
   @Test
-  fun `should return the seeded free text JCS question group for ordinal 2`() {
+  fun `should return the seeded free text JCS question group for ordinal 3`() {
     val group = webTestClient.get()
-      .uri("/bff/referral/$referralReference/report/jcs/questions/2")
+      .uri("/bff/referral/$referralReference/report/jcs/questions/3")
       .headers(setAuthorisation())
       .exchange()
       .expectStatus().isOk
@@ -159,7 +160,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     jdbc.update("UPDATE reference_dtt_question SET error_message = NULL WHERE id = ?", questionId) shouldBe 1
     try {
       val group = webTestClient.get()
-        .uri("/bff/referral/$referralReference/report/jcs/questions/1")
+        .uri("/bff/referral/$referralReference/report/jcs/questions/2")
         .headers(setAuthorisation())
         .exchange()
         .expectStatus().isOk
@@ -178,12 +179,18 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     val response = getCheckAnswers().expectStatus().isOk.expectBody<DttCheckAnswersBffDto>().returnResult().responseBody!!
 
     response.versionId shouldBe versionId
-    response.summaryLists.map { it.title } shouldBe listOf("Social capital statements", "Social capital strengths")
+    response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Social capital statements", "Social capital strengths")
     val rows = response.summaryLists.flatMap { it.rows }
-    rows.map { it.questionId } shouldBe (1..13).map {
+    rows.map { it.questionId } shouldBe ((14..19) + (1..13)).map {
       UUID.fromString("dd720000-0000-4000-8000-${it.toString().padStart(12, '0')}")
     }
     rows.map { it.key.text } shouldBe listOf(
+      "How good is your emotional wellbeing?",
+      "How good is your physical or mental health?",
+      "How would you rate your overall quality of life?",
+      "How would you rate your overall quality of housing?",
+      "How would you rate your support network?",
+      "Quality of life comment",
       "I am happy with my social life",
       "I have a special person that I can share my joys and sorrows with",
       "I am in a relationship that makes me feel unsafe",
@@ -198,11 +205,11 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       "My friends are a barrier to my goals and ambitions",
       "What do you see as your main strengths in terms of your social networks and supports that will help you?",
     )
-    response.summaryLists.map { it.rows.size } shouldBe listOf(12, 1)
+    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 12, 1)
     jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
 
     getCheckAnswers().expectStatus().isOk.expectBody()
-      .jsonPath("$.summaryLists[0].rows[0].key.text").isEqualTo("I am happy with my social life")
+      .jsonPath("$.summaryLists[0].rows[0].key.text").isEqualTo("How good is your emotional wellbeing?")
       .jsonPath("$.summaryLists[0].rows[0].questionId").isEqualTo(rows.first().questionId.toString())
       .jsonPath("$.summaryLists[0].rows[0].value").doesNotExist()
       .jsonPath("$.summaryLists[0].rows[0].key.html").doesNotExist()
@@ -256,7 +263,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
 
     response.versionId shouldBe versionId
     jdbc.queryForObject("SELECT created_by FROM dtt_submission WHERE id = ? AND referral_id = ?", String::class.java, response.id, referralId) shouldBe "test-user"
-    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?", Int::class.java, response.id) shouldBe 12
+    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?", Int::class.java, response.id) shouldBe 17
     jdbc.queryForObject("SELECT free_text FROM dtt_submitted_free_text_answer WHERE submission_id = ?", String::class.java, response.id) shouldBe "Family support"
     val savedChoiceIds = jdbc.queryForList(
       "SELECT possible_answer_id FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?",
@@ -269,14 +276,22 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       UUID::class.java,
       response.id,
     )
-    areas shouldBe listOf(UUID.fromString("dd750000-0000-4000-8000-000000000001"))
+    areas.toSet() shouldBe setOf(
+      UUID.fromString("dd750000-0000-4000-8000-000000000001"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000003"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000004"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000005"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000006"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000007"),
+    )
   }
 
   @Test
   fun `saves one score entry for each selected answer area`() {
     val request = request()
     val no = UUID.fromString("dd740000-0000-4000-8000-000000000001")
-    val mixed = request.copy(answers = listOf(request.answers.first().copy(possibleAnswerId = no)) + request.answers.drop(1))
+    val socialAnswers = request.answers.drop(5)
+    val mixed = request.copy(answers = request.answers.take(5) + listOf(socialAnswers.first().copy(possibleAnswerId = no)) + socialAnswers.drop(1))
     val response = post(mixed).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
 
     val areas = jdbc.queryForList(
@@ -284,10 +299,15 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       UUID::class.java,
       response.id,
     )
-    areas.size shouldBe 2
+    areas.size shouldBe 7
     areas.toSet() shouldBe setOf(
       UUID.fromString("dd750000-0000-4000-8000-000000000001"),
       UUID.fromString("dd750000-0000-4000-8000-000000000002"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000003"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000004"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000005"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000006"),
+      UUID.fromString("dd750000-0000-4000-8000-000000000007"),
     )
   }
 
