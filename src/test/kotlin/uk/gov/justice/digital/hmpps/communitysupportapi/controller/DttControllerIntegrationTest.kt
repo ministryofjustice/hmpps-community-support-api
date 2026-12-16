@@ -127,6 +127,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     assertThat(group.groupName).isEqualTo("Social capital statements")
     assertThat(group.next).isEqualTo(2)
     assertThat(group.questions).hasSize(12)
+    assertThat(group.description).isEqualTo("Answer yes or no based on John Smith's answers")
     val firstQuestion = group.questions.first()
     assertThat(firstQuestion.id).isEqualTo(UUID.fromString("dd720000-0000-4000-8000-000000000001"))
     assertThat(firstQuestion.possibleAnswers.map { it.value }).containsExactly("Yes", "No")

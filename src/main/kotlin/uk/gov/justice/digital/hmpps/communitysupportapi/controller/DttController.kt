@@ -20,17 +20,12 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
-import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.service.DttService
-import uk.gov.justice.digital.hmpps.communitysupportapi.service.ReferralLookupService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 
 @RestController
 @PreAuthorize("hasAnyRole('ROLE_IPB_FRONTEND_RW')")
 class DttController(
-  private val referralLookupService: ReferralLookupService,
-  private val personRepository: PersonRepository,
   private val dttService: DttService,
   private val userMapper: UserMapper,
   private val authenticationHolder: HmppsAuthenticationHolder,
@@ -47,13 +42,7 @@ class DttController(
     ],
   )
   @GetMapping("/bff/referral/{caseReference}/report/add/jcs")
-  fun getStartJcsReportPageDetails(@PathVariable caseReference: String): ResponseEntity<JcsStartBffDto> {
-    val referral = referralLookupService.findByCaseIdentifier(caseReference)
-    val person = personRepository.findById(referral.personId)
-      .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }
-
-    return ResponseEntity.ok(JcsStartBffDto(firstName = person.firstName))
-  }
+  fun getStartJcsReportPageDetails(@PathVariable caseReference: String): ResponseEntity<JcsStartBffDto> = ResponseEntity.ok(dttService.getStartJcsReportPageDetails(caseReference))
 
   @Operation(summary = "Get a JCS question group by ordinal from the current DTT version")
   @ApiResponses(
@@ -67,10 +56,7 @@ class DttController(
     ],
   )
   @GetMapping("/bff/referral/{caseReference}/report/jcs/questions/{ordinal}")
-  fun getJcsQuestions(@PathVariable caseReference: String, @PathVariable ordinal: Int): ResponseEntity<QuestionGroupBffDto> {
-    referralLookupService.findByCaseIdentifier(caseReference)
-    return ResponseEntity.ok(dttService.getQuestionGroup(ordinal))
-  }
+  fun getJcsQuestions(@PathVariable caseReference: String, @PathVariable ordinal: Int): ResponseEntity<QuestionGroupBffDto> = ResponseEntity.ok(dttService.getQuestionGroup(caseReference, ordinal))
 
   @Operation(summary = "Get the current DTT check-your-answers structure for a referral")
   @ApiResponses(
