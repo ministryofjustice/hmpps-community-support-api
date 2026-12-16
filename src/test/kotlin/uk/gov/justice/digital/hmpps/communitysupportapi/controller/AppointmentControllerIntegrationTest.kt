@@ -26,6 +26,8 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AppointmentTimeRespo
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ChangeAppointmentDetails
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentReferenceDataBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsAppointmentDetailsBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsAppointmentHistoryItemDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.InPersonAppointment
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReferralAppointmentsBffResponseDto
@@ -1073,6 +1075,393 @@ class AppointmentControllerIntegrationTest : IntegrationTestBase() {
           val body = result.responseBody!!
           body.appointmentTime.hour shouldBe 12
           body.appointmentTime.amPm shouldBe "am"
+        }
+    }
+  }
+
+  @Nested
+  @DisplayName("GET /bff/referral/{caseReference}/ics/{icsId}/details")
+  inner class GetIcsAppointmentDetailsEndpoint {
+    private fun detailsPath(icsId: UUID) = "/bff/referral/${referral.referenceNumber}/ics/$icsId/details"
+
+    @BeforeEach
+    fun setUpClock() {
+      whenever(clock.zone).thenReturn(ZoneId.of("Europe/London"))
+      whenever(clock.instant()).thenReturn(Instant.parse("2026-10-01T09:00:00Z"))
+    }
+
+    @Test
+    fun `should return 401 unauthorized when no token provided`() {
+      assertUnauthorized(HttpMethod.GET, detailsPath(UUID.randomUUID()))
+    }
+
+    @Test
+    fun `should return 403 forbidden when no roles provided`() {
+      assertForbiddenNoRole(HttpMethod.GET, detailsPath(UUID.randomUUID()))
+    }
+
+    @Test
+    fun `should return 403 forbidden when wrong role provided`() {
+      assertForbiddenWrongRole(HttpMethod.GET, detailsPath(UUID.randomUUID()))
+    }
+
+    @Test
+    fun `should return 404 not found for unknown ICS id`() {
+      assertNotFound(HttpMethod.GET, detailsPath(UUID.randomUUID()))
+    }
+
+    @Test
+    fun `should return 404 not found for unknown referral case reference`() {
+      assertNotFound(HttpMethod.GET, "/bff/referral/ZZ9999ZZ/ics/${UUID.randomUUID()}/details")
+    }
+
+    @Test
+    fun `should return 404 not found for an ICS appointment on another referral`() {
+      val otherReferral = referralHelper.createReferral(person, "BB1234DD", submittedBy = testUser)
+      val appointment = appointmentHelper.createAppointment(otherReferral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(appointment, user = testUser, communications = emptyList())
+
+      assertNotFound(HttpMethod.GET, detailsPath(icsAppointment.id))
+    }
+
+    @Test
+    fun `should return 404 not found for an appointment that is not an ICS`() {
+      val appointment = appointmentHelper.createAppointment(referral, AppointmentType.CONTACT_SESSION)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(appointment, user = testUser, communications = emptyList())
+
+      assertNotFound(HttpMethod.GET, detailsPath(icsAppointment.id))
+    }
+
+    @Test
+    fun `should return 200 with empty history when the referral has no other ICS appointments`() {
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, "Reason"),
+        user = testUser,
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.icsHistory shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun `should return 200 with needs feedback status for a past scheduled appointment`() {
+      whenever(clock.instant()).thenReturn(Instant.parse("2026-10-21T09:00:00Z"))
+      val pastSessionDateTime = LocalDateTime.of(2026, 10, 20, 13, 0)
+      val pastAppointment = appointmentHelper.createAppointment(referral)
+      val pastIcsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = pastAppointment,
+        user = testUser,
+        appointmentDateTime = pastSessionDateTime,
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(pastAppointment)
+
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, "Reason"),
+        user = testUser,
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.icsHistory shouldBe listOf(
+            IcsAppointmentHistoryItemDto(pastIcsAppointment.id, pastSessionDateTime, AppointmentStatusHistoryType.NEEDS_FEEDBACK),
+          )
+        }
+    }
+
+    @Test
+    fun `should return 200 with the latest status for a past appointment that is no longer scheduled`() {
+      whenever(clock.instant()).thenReturn(Instant.parse("2026-10-21T09:00:00Z"))
+      val pastSessionDateTime = LocalDateTime.of(2026, 10, 20, 13, 0)
+      val pastAppointment = appointmentHelper.createAppointment(referral)
+      val pastIcsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = pastAppointment,
+        user = testUser,
+        appointmentDateTime = pastSessionDateTime,
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(pastAppointment, createdAt = LocalDateTime.of(2026, 10, 18, 9, 0))
+      appointmentHelper.createAppointmentStatusHistory(
+        pastAppointment,
+        AppointmentStatusHistoryType.DID_NOT_ATTEND,
+        LocalDateTime.of(2026, 10, 20, 15, 0),
+      )
+
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, "Reason"),
+        user = testUser,
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.icsHistory shouldBe listOf(
+            IcsAppointmentHistoryItemDto(pastIcsAppointment.id, pastSessionDateTime, AppointmentStatusHistoryType.DID_NOT_ATTEND),
+          )
+        }
+    }
+
+    @Test
+    fun `should return 200 with scheduled status for a future appointment`() {
+      val sessionDateTime = LocalDateTime.of(2026, 9, 24, 13, 0)
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, "Reason"),
+        user = testUser,
+        appointmentDateTime = sessionDateTime,
+        createdAt = sessionDateTime.minusDays(4),
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment, createdAt = sessionDateTime.minusDays(4))
+      appointmentHelper.createAppointmentStatusHistory(appointment, AppointmentStatusHistoryType.DID_NOT_ATTEND, sessionDateTime)
+
+      val rebookedSessionDateTime = LocalDateTime.of(2026, 10, 15, 10, 0)
+      val rebookedAppointment = appointmentHelper.createAppointment(referral)
+      val rebookedIcsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = rebookedAppointment,
+        user = testUser,
+        appointmentDateTime = rebookedSessionDateTime,
+        createdAt = LocalDateTime.of(2026, 9, 28, 9, 0),
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(rebookedAppointment, createdAt = LocalDateTime.of(2026, 9, 28, 9, 0))
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.icsHistory shouldBe listOf(
+            IcsAppointmentHistoryItemDto(rebookedIcsAppointment.id, rebookedSessionDateTime, AppointmentStatusHistoryType.SCHEDULED),
+          )
+        }
+    }
+
+    @Test
+    fun `should return 200 with appointment details and the original appointment in history after a change`() {
+      val booker = referralHelper.ensureReferralUser(
+        hmppsAuthId = "ics-booker",
+        username = "sally-field@example.com",
+        fullName = "Sally Field",
+      )
+      val reason = "Probation office too far from office location."
+      val delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, reason)
+      val sessionDateTime = LocalDateTime.of(2026, 10, 20, 13, 0)
+      val bookedAt = sessionDateTime.minusDays(2)
+      val originalSessionDateTime = sessionDateTime.minusDays(1)
+      val originalBookedAt = bookedAt.minusDays(1)
+
+      val originalAppointment = appointmentHelper.createAppointment(referral)
+      val original = appointmentHelper.createAppointmentIcs(
+        appointment = originalAppointment,
+        user = testUser,
+        appointmentDateTime = originalSessionDateTime,
+        createdAt = originalBookedAt,
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(originalAppointment, createdAt = originalBookedAt)
+      appointmentHelper.createAppointmentStatusHistory(originalAppointment, AppointmentStatusHistoryType.CHANGED, bookedAt)
+
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = delivery,
+        user = booker,
+        appointmentDateTime = sessionDateTime,
+        createdAt = bookedAt,
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment, createdAt = bookedAt)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.bookedByName shouldBe "Sally Field"
+          body.bookedByEmailAddress shouldBe "sally-field@example.com"
+          body.date shouldBe LocalDate.of(2026, 10, 20)
+          body.startTime shouldBe AppointmentTimeResponse(hour = 1, minute = 0, amPm = "pm")
+          body.sessionMethod shouldBe VirtualAppointment(type = "PHONE", whyNotInPersonReason = reason)
+          body.sessionCommunications shouldBe listOf("Phone call")
+          body.icsHistory shouldBe listOf(
+            IcsAppointmentHistoryItemDto(
+              original.id,
+              originalSessionDateTime,
+              AppointmentStatusHistoryType.CHANGED,
+            ),
+          )
+        }
+    }
+
+    @Test
+    fun `should return 200 with history ordered newest first`() {
+      val oldestSessionDateTime = LocalDateTime.of(2026, 9, 3, 10, 0)
+      val middleSessionDateTime = LocalDateTime.of(2026, 9, 10, 11, 0)
+      val newestSessionDateTime = LocalDateTime.of(2026, 9, 17, 14, 0)
+
+      val middleAppointment = appointmentHelper.createAppointment(referral)
+      val middleIcsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = middleAppointment,
+        user = testUser,
+        appointmentDateTime = middleSessionDateTime,
+        createdAt = middleSessionDateTime.minusDays(5),
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(middleAppointment, AppointmentStatusHistoryType.DID_NOT_HAPPEN, middleSessionDateTime)
+
+      val newestAppointment = appointmentHelper.createAppointment(referral)
+      val newestIcsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = newestAppointment,
+        user = testUser,
+        appointmentDateTime = newestSessionDateTime,
+        createdAt = newestSessionDateTime.minusDays(5),
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(newestAppointment, AppointmentStatusHistoryType.DID_NOT_ATTEND, newestSessionDateTime)
+
+      val oldestAppointment = appointmentHelper.createAppointment(referral)
+      val oldestIcsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = oldestAppointment,
+        user = testUser,
+        appointmentDateTime = oldestSessionDateTime,
+        createdAt = oldestSessionDateTime.minusDays(5),
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(oldestAppointment, AppointmentStatusHistoryType.CHANGED, oldestSessionDateTime.minusDays(1))
+
+      val sessionDateTime = LocalDateTime.of(2026, 9, 24, 13, 0)
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, "Reason"),
+        user = testUser,
+        appointmentDateTime = sessionDateTime,
+        createdAt = sessionDateTime.minusDays(4),
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment, createdAt = sessionDateTime.minusDays(4))
+      appointmentHelper.createAppointmentStatusHistory(appointment, AppointmentStatusHistoryType.COMPLETED, sessionDateTime)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.icsHistory shouldBe listOf(
+            IcsAppointmentHistoryItemDto(
+              newestIcsAppointment.id,
+              newestSessionDateTime,
+              AppointmentStatusHistoryType.DID_NOT_ATTEND,
+            ),
+            IcsAppointmentHistoryItemDto(
+              middleIcsAppointment.id,
+              middleSessionDateTime,
+              AppointmentStatusHistoryType.DID_NOT_HAPPEN,
+            ),
+            IcsAppointmentHistoryItemDto(
+              oldestIcsAppointment.id,
+              oldestSessionDateTime,
+              AppointmentStatusHistoryType.CHANGED,
+            ),
+          )
+        }
+    }
+
+    @Test
+    fun `should return 200 with probation office details and multiple communication methods for an in-person appointment`() {
+      val appointment = appointmentHelper.createAppointment(referral)
+      val delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.IN_PERSON_PROBATION_OFFICE, "Bristol")
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment,
+        delivery,
+        testUser,
+        communications = listOf("Email", "Text message"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.sessionMethod shouldBe InPersonAppointment(type = "IN_PERSON_PROBATION_OFFICE", probationOfficeName = "Bristol")
+          body.sessionCommunications shouldBe listOf("Email", "Text message")
+        }
+    }
+
+    @Test
+    fun `should return 200 with history excluding appointments that are not an ICS`() {
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, "Reason"),
+        user = testUser,
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment)
+
+      val otherAppointment = appointmentHelper.createAppointment(referral)
+      val otherIcsAppointment = appointmentHelper.createAppointmentIcs(otherAppointment, user = testUser, communications = emptyList())
+      appointmentHelper.createAppointmentStatusHistory(otherAppointment)
+
+      val contactSession = appointmentHelper.createAppointment(referral, AppointmentType.CONTACT_SESSION)
+      appointmentHelper.createAppointmentIcs(contactSession, user = testUser, communications = emptyList())
+      appointmentHelper.createAppointmentStatusHistory(contactSession)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          val body = result.responseBody!!
+          body.icsHistory.map { it.appointmentIcsId } shouldBe listOf(otherIcsAppointment.id)
         }
     }
   }
