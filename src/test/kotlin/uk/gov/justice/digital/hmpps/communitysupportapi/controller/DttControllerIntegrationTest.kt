@@ -134,9 +134,9 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
   }
 
   @Test
-  fun `should return the seeded free text JCS question group for ordinal 5`() {
+  fun `should return the seeded free text JCS question group for ordinal 6`() {
     val group = webTestClient.get()
-      .uri("/bff/referral/$referralReference/report/jcs/questions/5")
+      .uri("/bff/referral/$referralReference/report/jcs/questions/6")
       .headers(setAuthorisation())
       .exchange()
       .expectStatus().isOk
@@ -160,7 +160,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     jdbc.update("UPDATE reference_dtt_question SET error_message = NULL WHERE id = ?", questionId) shouldBe 1
     try {
       val group = webTestClient.get()
-        .uri("/bff/referral/$referralReference/report/jcs/questions/4")
+        .uri("/bff/referral/$referralReference/report/jcs/questions/5")
         .headers(setAuthorisation())
         .exchange()
         .expectStatus().isOk
@@ -179,9 +179,9 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     val response = getCheckAnswers().expectStatus().isOk.expectBody<DttCheckAnswersBffDto>().returnResult().responseBody!!
 
     response.versionId shouldBe versionId
-    response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Wellbeing", "Personal capital statements", "Social capital statements", "Social capital strengths")
+    response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Wellbeing", "Personal capital statements", "Personal capital strengths", "Social capital statements", "Social capital strengths")
     val rows = response.summaryLists.flatMap { it.rows }
-    rows.map { it.questionId } shouldBe ((14..36) + (1..13)).map {
+    rows.map { it.questionId } shouldBe ((14..37) + (1..13)).map {
       UUID.fromString("dd720000-0000-4000-8000-${it.toString().padStart(12, '0')}")
     }
     rows.map { it.key.text } shouldBe listOf(
@@ -208,6 +208,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       "I regard my life as fulfilling",
       "I have used alcohol and/or illicit drugs problematically in the last 3 months",
       "I need help around my drinking or drug use",
+      "What do you see as your main strengths in terms of your personal skills, qualities, knowledge and experience?",
       "I am happy with my social life",
       "I have a special person that I can share my joys and sorrows with",
       "I am in a relationship that makes me feel unsafe",
@@ -222,7 +223,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       "My friends are a barrier to my goals and ambitions",
       "What do you see as your main strengths in terms of your social networks and supports that will help you?",
     )
-    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 12, 1)
+    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 1, 12, 1)
     jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
 
     getCheckAnswers().expectStatus().isOk.expectBody()

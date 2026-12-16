@@ -7,8 +7,9 @@ VALUES
     ('dd710000-0000-4000-8000-000000000003', 'dd700000-0000-4000-8000-000000000001', 'Quality of life', 'Based on {{ fullName }}''s responses, enter a score between 0 to 10 for how they are feeling today, where 0 means very poor and 10 means very good.', 1),
     ('dd710000-0000-4000-8000-000000000004', 'dd700000-0000-4000-8000-000000000001', 'Wellbeing', 'Based on {{ fullName }}''s responses, enter a score between 0 to 10 for how they are feeling today, where 0 means very poor and 10 means very good.', 2),
     ('dd710000-0000-4000-8000-000000000005', 'dd700000-0000-4000-8000-000000000001', 'Personal capital statements', NULL, 3),
-    ('dd710000-0000-4000-8000-000000000001', 'dd700000-0000-4000-8000-000000000001', 'Social capital statements', 'Answer yes or no based on {{ fullName }}''s answers', 4),
-    ('dd710000-0000-4000-8000-000000000002', 'dd700000-0000-4000-8000-000000000001', 'Social capital strengths', NULL, 5)
+    ('dd710000-0000-4000-8000-000000000006', 'dd700000-0000-4000-8000-000000000001', 'Personal capital strengths', NULL, 4),
+    ('dd710000-0000-4000-8000-000000000001', 'dd700000-0000-4000-8000-000000000001', 'Social capital statements', 'Answer yes or no based on {{ fullName }}''s answers', 5),
+    ('dd710000-0000-4000-8000-000000000002', 'dd700000-0000-4000-8000-000000000001', 'Social capital strengths', NULL, 6)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO reference_dtt_question (id, group_id, text, hint, error_message, order_number, answer_type)
@@ -36,6 +37,7 @@ VALUES
     ('dd720000-0000-4000-8000-000000000034', 'dd710000-0000-4000-8000-000000000005', 'I regard my life as fulfilling', NULL, 'Select yes if they regard their life as fulfilling', 10, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000035', 'dd710000-0000-4000-8000-000000000005', 'I have used alcohol and/or illicit drugs problematically in the last 3 months', NULL, 'Select yes if they have used alcohol and/or illicit drugs problematically in the last 3 months', 11, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000036', 'dd710000-0000-4000-8000-000000000005', 'I need help around my drinking or drug use', NULL, 'Select yes if they need help around their drinking or drug use', 12, 'RADIO'),
+    ('dd720000-0000-4000-8000-000000000037', 'dd710000-0000-4000-8000-000000000006', 'What do you see as your main strengths in terms of your personal skills, qualities, knowledge and experience?', NULL, 'Enter their main strengths in terms of their personal skills, qualities, knowledge and experience', 1, 'FREE_TEXT'),
     ('dd720000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000001', 'I am happy with my social life', NULL, 'Select yes if they are happy with their social life', 1, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000002', 'dd710000-0000-4000-8000-000000000001', 'I have a special person that I can share my joys and sorrows with', NULL, 'Select yes if they have a special person that they can share their joys and sorrows with', 2, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000003', 'dd710000-0000-4000-8000-000000000001', 'I am in a relationship that makes me feel unsafe', NULL, 'Select yes if they are in a relationship that makes them feel unsafe', 3, 'RADIO'),
