@@ -13,6 +13,8 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRef
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentTypeOptionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsAppointmentDetailsBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsAppointmentHistoryItemDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
@@ -273,6 +275,36 @@ class AppointmentService(
     val ics = appointmentIcsRepository.findById(icsId)
       .orElseThrow { NotFoundException("Appointment ICS not found for id $icsId") }
     return AppointmentIcsResponse.from(ics, getLatestAppointmentStatus(ics.appointment.id), getReferralName(ics.appointment))
+  }
+
+  /**
+   * Returns the specified ICS appointment's details and the history of the referral's other ICS appointments, newest first.
+   */
+  @Transactional(readOnly = true)
+  fun getIcsAppointmentDetails(caseReference: String, icsId: UUID): IcsAppointmentDetailsBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+
+    val appointmentHistory = getIcsAppointmentHistoryForReferral(referral, icsId)
+    if (appointmentHistory.appointment.type != AppointmentType.ICS) {
+      throw NotFoundException("ICS appointment not found: $icsId")
+    }
+
+    val icsAppointments = appointmentIcsRepository
+      .findByReferralIdAndTypesOrderByCreatedAtDesc(referral.id, listOf(AppointmentType.ICS))
+      .filter { it.id != icsId }
+
+    val now = LocalDateTime.now(clock)
+
+    val history = icsAppointments.map { icsAppointment ->
+      val latestAppointmentStatus = getLatestAppointmentStatus(icsAppointment.appointment.id)
+      val appointmentStatus = if (icsAppointment.appointmentDateTime.isBefore(now) && latestAppointmentStatus == AppointmentStatusHistoryType.SCHEDULED) {
+        AppointmentStatusHistoryType.NEEDS_FEEDBACK
+      } else {
+        latestAppointmentStatus
+      }
+      IcsAppointmentHistoryItemDto.from(icsAppointment, appointmentStatus)
+    }
+    return IcsAppointmentDetailsBffDto.from(appointmentHistory, history)
   }
 
   /**

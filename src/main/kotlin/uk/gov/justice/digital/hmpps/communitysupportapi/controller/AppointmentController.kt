@@ -25,6 +25,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AppointmentIcsRespon
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentReferenceDataBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsAppointmentDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAppointmentRequest
@@ -285,6 +286,29 @@ class AppointmentController(
   ): ResponseEntity<AppointmentIcsResponse> {
     log.info("GET /bff/referral/{}/ics/{}", caseReference, icsId)
     return ResponseEntity.ok(appointmentService.getIcsAppointment(icsId))
+  }
+
+  @Operation(
+    summary = "Get ICS appointment details and appointment history",
+    description = "Returns details of an ICS appointment and the history of other ICS appointments for the referral",
+  )
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "ICS appointment details and history",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = IcsAppointmentDetailsBffDto::class))],
+      ),
+      ApiResponse(responseCode = "404", description = "Referral or ICS appointment not found", content = [Content(mediaType = "application/json")]),
+    ],
+  )
+  @GetMapping("/bff/referral/{caseReference}/ics/{icsId}/details")
+  fun getIcsAppointmentDetails(
+    @PathVariable caseReference: String,
+    @PathVariable icsId: UUID,
+  ): ResponseEntity<IcsAppointmentDetailsBffDto> {
+    log.info("GET /bff/referral/{}/ics/{}/details", caseReference, icsId)
+    return ResponseEntity.ok(appointmentService.getIcsAppointmentDetails(caseReference, icsId))
   }
 
   @Operation(summary = "Submit feedback for an ICS appointment")
