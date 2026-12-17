@@ -13,6 +13,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRef
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentTypeOptionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.HowIcsTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
@@ -45,6 +46,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundExcept
 import uk.gov.justice.digital.hmpps.communitysupportapi.factory.ReferralEventFactory
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.AppointmentStatusHistoryType
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.PersonIdentifier
+import uk.gov.justice.digital.hmpps.communitysupportapi.model.ProbationOffice
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.ProbationOfficeSummary
 import uk.gov.justice.digital.hmpps.communitysupportapi.model.getAppointmentStatusHistoryType
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.AppointmentDeliveryRepository
@@ -356,6 +358,18 @@ class AppointmentService(
     val appointmentHistory = getLatestCreatedIcsAppointmentHistory(referral)
 
     return IcsFeedbackSessionDto.from(personName, appointmentHistory)
+  }
+
+  @Transactional(readOnly = true)
+  fun getHowIcsTookPlaceData(caseReference: String, icsId: UUID): HowIcsTookPlaceBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val appointment = getIcsAppointmentHistoryForReferral(referral, icsId)
+
+    val probationOffices: List<ProbationOffice> = referenceDataService.getProbationOffices()
+    return HowIcsTookPlaceBffDto(
+      appointmentType = appointment.appointment.type,
+      probationOffices = probationOffices,
+    )
   }
 
   /**
