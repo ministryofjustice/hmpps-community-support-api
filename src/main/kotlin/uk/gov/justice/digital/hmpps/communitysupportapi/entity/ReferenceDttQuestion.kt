@@ -13,6 +13,7 @@ import jakarta.persistence.Table
 import java.util.UUID
 
 enum class DttQuestionAnswerType {
+  CHOICE,
   RADIO,
   DROPDOWN,
   FREE_TEXT,
