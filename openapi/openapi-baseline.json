@@ -2871,6 +2871,31 @@
         ],
         "type": "object"
       },
+      "HowIcsTookPlaceBffDto": {
+        "properties": {
+          "appointmentType": {
+            "enum": [
+              "ICS",
+              "CONTACT_SESSION",
+              "POST_RELEASE_SESSION",
+              "PRE_RELEASE_SESSION",
+              "HANDOVER_SESSION"
+            ],
+            "type": "string"
+          },
+          "probationOffices": {
+            "items": {
+              "$ref": "#/components/schemas/ProbationOffice"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "appointmentType",
+          "probationOffices"
+        ],
+        "type": "object"
+      },
       "IcsChangeDetailsBffDto": {
         "properties": {
           "appointmentDate": {
@@ -6250,6 +6275,52 @@
           }
         },
         "summary": "Get referral first name, appointment date and time for the ICS feedback attendance page",
+        "tags": [
+          "appointment-controller"
+        ]
+      }
+    },
+    "/bff/ics-feedback/{caseReference}/ics/{icsId}/how-session-took-place": {
+      "get": {
+        "operationId": "getIcsFeedbackHowSessionTookPlace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caseReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "icsId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HowIcsTookPlaceBffDto"
+                }
+              }
+            },
+            "description": "Get ICS feedback how session took place details"
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "ICS feedback how session took place details not found"
+          }
+        },
+        "summary": "Reference data for describing how an ICS took place",
         "tags": [
           "appointment-controller"
         ]
