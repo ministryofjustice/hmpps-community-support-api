@@ -1,13 +1,22 @@
-DELETE FROM reference_dtt_answer_score;
-DELETE FROM reference_dtt_question_possible_answer;
-DELETE FROM reference_dtt_answer_area;
-DELETE FROM reference_dtt_question;
-DELETE FROM reference_dtt_question_group;
-DELETE FROM reference_dtt_version;
+DELETE FROM reference_dtt_answer_score
+WHERE possible_answer_id IN (
+    SELECT pa.id FROM reference_dtt_question_possible_answer pa
+    JOIN reference_dtt_question q ON q.id = pa.question_id
+    WHERE q.group_id IN ('dd710000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000002')
+);
+DELETE FROM reference_dtt_question_possible_answer
+WHERE question_id IN (
+    SELECT id FROM reference_dtt_question
+    WHERE group_id IN ('dd710000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000002')
+);
+DELETE FROM reference_dtt_question
+WHERE group_id IN ('dd710000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000002');
+DELETE FROM reference_dtt_question_group
+WHERE id IN ('dd710000-0000-4000-8000-000000000001', 'dd710000-0000-4000-8000-000000000002');
 
 INSERT INTO reference_dtt_version (id, active_from)
 VALUES ('dd700000-0000-4000-8000-000000000001', '2026-01-01')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET active_from = EXCLUDED.active_from;
 
 INSERT INTO reference_dtt_question_group (id, version_id, title, description, order_number)
 VALUES
@@ -19,7 +28,7 @@ VALUES
     ('dd710000-0000-4000-8000-000000000002', 'dd700000-0000-4000-8000-000000000001', 'Social capital strengths', NULL, 6),
     ('dd710000-0000-4000-8000-000000000007', 'dd700000-0000-4000-8000-000000000001', 'Community capital statements', 'Answer yes or no based on {{ fullName }}''s answers', 7),
     ('dd710000-0000-4000-8000-000000000008', 'dd700000-0000-4000-8000-000000000001', 'Community capital strengths', NULL, 8)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET version_id = EXCLUDED.version_id, title = EXCLUDED.title, description = EXCLUDED.description, order_number = EXCLUDED.order_number;
 
 INSERT INTO reference_dtt_question (id, group_id, text, hint, error_message, order_number, answer_type)
 VALUES
@@ -73,7 +82,7 @@ VALUES
     ('dd720000-0000-4000-8000-000000000011', 'dd710000-0000-4000-8000-000000000001', 'I have lots of close friends', NULL, 'Select yes if they have lots of close friends', 11, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000012', 'dd710000-0000-4000-8000-000000000001', 'My friends are a barrier to my goals and ambitions', NULL, 'Select yes if their friends are a barrier to their goals and ambitions', 12, 'RADIO'),
     ('dd720000-0000-4000-8000-000000000013', 'dd710000-0000-4000-8000-000000000002', 'What do you see as your main strengths in terms of your social networks and supports that will help you?', NULL, 'Enter their main strengths in terms of their social networks and supports that will help them', 1, 'FREE_TEXT')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET group_id = EXCLUDED.group_id, text = EXCLUDED.text, hint = EXCLUDED.hint, error_message = EXCLUDED.error_message, order_number = EXCLUDED.order_number, answer_type = EXCLUDED.answer_type;
 
 INSERT INTO reference_dtt_question_possible_answer (id, question_id, value, order_number)
 VALUES
@@ -248,7 +257,7 @@ VALUES
     ('dd780000-0000-4000-8000-000000000908', 'dd720000-0000-4000-8000-000000000023', '8', 9),
     ('dd780000-0000-4000-8000-000000000909', 'dd720000-0000-4000-8000-000000000023', '9', 10),
     ('dd780000-0000-4000-8000-000000000910', 'dd720000-0000-4000-8000-000000000023', '10', 11)
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET question_id = EXCLUDED.question_id, value = EXCLUDED.value, order_number = EXCLUDED.order_number;
 
 INSERT INTO reference_dtt_answer_area (id, name)
 VALUES
@@ -263,7 +272,7 @@ VALUES
     ('dd750000-0000-4000-8000-000000000009', 'Things you do'),
     ('dd750000-0000-4000-8000-00000000000a', 'Happiness'),
     ('dd750000-0000-4000-8000-00000000000b', 'Anxiety')
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
 
 INSERT INTO reference_dtt_answer_score (id, possible_answer_id, answer_area_id, points)
 VALUES
@@ -438,4 +447,4 @@ VALUES
     ('dd770000-0000-4000-8000-000000000035', 'dd740000-0000-4000-8000-000000000035', 'dd750000-0000-4000-8000-000000000002', 1),
     ('dd760000-0000-4000-8000-000000000036', 'dd730000-0000-4000-8000-000000000036', 'dd750000-0000-4000-8000-000000000002', 1),
     ('dd770000-0000-4000-8000-000000000036', 'dd740000-0000-4000-8000-000000000036', 'dd750000-0000-4000-8000-000000000002', 0)
-ON CONFLICT (possible_answer_id) DO NOTHING;
+ON CONFLICT (possible_answer_id) DO UPDATE SET answer_area_id = EXCLUDED.answer_area_id, points = EXCLUDED.points;
