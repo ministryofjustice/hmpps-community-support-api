@@ -25,6 +25,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AppointmentIcsRespon
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentReferenceDataBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.HowIcsTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAppointmentRequest
@@ -376,6 +377,32 @@ class AppointmentController(
   ): ResponseEntity<IcsFeedbackDidSessionTakePlaceBffDto> = ResponseEntity.ok(
     appointmentService.getIcsFeedbackAppointmentSummary(caseReference, request.icsId),
   )
+
+  @Operation(summary = "Reference data for describing how an ICS took place")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Get ICS feedback how session took place details",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = HowIcsTookPlaceBffDto::class))],
+      ),
+      ApiResponse(
+        responseCode = "404",
+        description = "ICS feedback how session took place details not found",
+        content = [Content(mediaType = "application/json")],
+      ),
+    ],
+  )
+  @GetMapping("/bff/ics-feedback/{caseReference}/ics/{icsId}/how-session-took-place")
+  fun getIcsFeedbackHowSessionTookPlace(
+    @PathVariable caseReference: String,
+    @PathVariable icsId: UUID,
+  ): ResponseEntity<HowIcsTookPlaceBffDto> {
+    log.info("GET /bff/ics-feedback/{}/ics/{}/how-session-took-place", caseReference, icsId)
+    return ResponseEntity.ok(
+      appointmentService.getHowIcsTookPlaceData(caseReference, icsId),
+    )
+  }
 
   @Operation(summary = "Get referral first name, appointment date and time for the ICS feedback attendance page")
   @ApiResponses(
