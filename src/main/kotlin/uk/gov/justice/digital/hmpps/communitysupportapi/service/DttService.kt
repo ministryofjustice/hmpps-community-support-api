@@ -8,6 +8,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttQuestionAnswerType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmission
@@ -17,6 +18,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmittedMulti
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.ReferenceDttVersion
 import uk.gov.justice.digital.hmpps.communitysupportapi.exception.NotFoundException
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.DttSubmissionRepository
+import uk.gov.justice.digital.hmpps.communitysupportapi.repository.PersonRepository
 import uk.gov.justice.digital.hmpps.communitysupportapi.repository.ReferenceDttVersionRepository
 import java.time.Clock
 import java.time.LocalDate
@@ -28,7 +30,30 @@ class DttService(
   private val referralLookupService: ReferralLookupService,
   private val versionSelector: DttVersionSelector,
   private val submitter: DttSubmitter,
+  private val personRepository: PersonRepository,
 ) {
+  @Transactional(readOnly = true)
+  fun getStartJcsReportPageDetails(caseReference: String): JcsStartBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val person = personRepository.findById(referral.personId)
+      .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }
+
+    return JcsStartBffDto(firstName = person.firstName)
+  }
+
+  @Transactional(readOnly = true)
+  fun getQuestionGroup(caseReference: String, ordinal: Int): QuestionGroupBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val person = personRepository.findById(referral.personId)
+      .orElseThrow { NotFoundException("Person not found for referral ${referral.referenceNumber}") }
+    val fullName = "${person.firstName} ${person.lastName}"
+    val groups = versionSelector.currentVersion().groups
+    val group = groups.firstOrNull { it.orderNumber == ordinal }
+      ?: throw NotFoundException("No JCS question group found for ordinal $ordinal")
+    val next = groups.filter { it.orderNumber > ordinal }.minOfOrNull { it.orderNumber }
+    return QuestionGroupBffDto.from(group, next, fullName)
+  }
+
   @Transactional(readOnly = true)
   fun checkAnswers(caseReference: String): DttCheckAnswersBffDto {
     referralLookupService.findByCaseIdentifier(caseReference)
@@ -42,15 +67,6 @@ class DttService(
     if (request.versionId != version.id) throw ValidationException("DTT version is not the current active version")
     val submission = submitter.submit(referral.id, version, request.answers, submittedBy)
     return DttSubmissionResponse(submission.id, version.id)
-  }
-
-  @Transactional
-  fun getQuestionGroup(ordinal: Int): QuestionGroupBffDto {
-    val groups = versionSelector.currentVersion().groups
-    val group = groups.firstOrNull { it.orderNumber == ordinal }
-      ?: throw NotFoundException("No JCS question group found for ordinal $ordinal")
-    val next = groups.filter { it.orderNumber > ordinal }.minOfOrNull { it.orderNumber }
-    return QuestionGroupBffDto.from(group, next)
   }
 }
 

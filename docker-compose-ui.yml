@@ -180,7 +180,7 @@ services:
       - POSTGRES_PASSWORD=admin_password
 
   wiremock:
-    image: wiremock/wiremock:3.13.2
+    image: wiremock/wiremock:3.13.3
     networks:
       - hmpps
     restart: always
