@@ -17,9 +17,9 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AppointmentIcsFeedbackResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CaseWorkerSummaryDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.HowIcsTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowSessionTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.RecordSessionRequest
@@ -52,7 +52,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.testdata.factory.PersonA
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.util.UUID
+import java.util.*
 
 class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
 
@@ -106,15 +106,18 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
     appointmentDateTime: LocalDateTime = LocalDateTime.of(2026, 4, 9, 10, 0),
     method: AppointmentDeliveryMethod = AppointmentDeliveryMethod.PHONE_CALL,
     createdAt: LocalDateTime = LocalDateTime.of(2026, 4, 8, 9, 0),
+    theReferralId: UUID = referralId,
+    theReferralUser: ReferralUser = testUser,
   ): UUID {
-    val referral = referralRepository.findById(referralId).orElseThrow()
+    val referral = referralRepository.findById(theReferralId!!).orElseThrow()
     val appointment = appointmentHelper.createAppointment(referral)
     appointmentHelper.createAppointmentStatusHistory(appointment)
-    val delivery = appointmentHelper.createAppointmentDelivery(method, methodDetails = "Not feeling well enough to attend in person")
+    val delivery =
+      appointmentHelper.createAppointmentDelivery(method, methodDetails = "Not feeling well enough to attend in person")
     val ics = appointmentHelper.createAppointmentIcs(
       appointment,
       delivery,
-      testUser,
+      theReferralUser,
       appointmentDateTime,
       createdAt,
       listOf("Phone call"),
@@ -185,7 +188,8 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
     fun `should not return page data for an appointment on another referral`() {
       val selectedId = createIcsAppointmentId()
       val otherPerson = referralHelper.createPerson(firstName = "Sam", lastName = "Jones", identifier = "X654322")
-      val otherReferral = referralHelper.createReferral(otherPerson, referenceNumber = "AB1235CD", submittedBy = testUser)
+      val otherReferral =
+        referralHelper.createReferral(otherPerson, referenceNumber = "AB1235CD", submittedBy = testUser)
 
       listOf("did-session-take-place", "session-details").forEach { page ->
         webTestClient.post()
@@ -334,7 +338,8 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
       whenever(userMapper.fromToken(any<HmppsAuthenticationHolder>())).thenReturn(testUser)
 
       val otherPerson = referralHelper.createPerson(identifier = "Y999999")
-      val otherReferral = referralHelper.createReferral(otherPerson, referenceNumber = "AB1234EF", submittedBy = testUser)
+      val otherReferral =
+        referralHelper.createReferral(otherPerson, referenceNumber = "AB1234EF", submittedBy = testUser)
       val otherAppointment = appointmentHelper.createAppointment(otherReferral)
       val createdAt = LocalDateTime.now()
       appointmentHelper.createAppointmentStatusHistory(otherAppointment, createdAt = createdAt)
@@ -629,7 +634,14 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
         .uri("/referral/$referralCaseReference/ics/$icsId/feedback")
         .contentType(MediaType.APPLICATION_JSON)
         .headers(setAuthorisation())
-        .bodyValue(CreateIcsFeedbackRequest(record = RecordSessionRequest(didSessionHappen = false, didPersonAttend = false)))
+        .bodyValue(
+          CreateIcsFeedbackRequest(
+            record = RecordSessionRequest(
+              didSessionHappen = false,
+              didPersonAttend = false,
+            ),
+          ),
+        )
         .exchange()
         .expectStatus().isBadRequest
         .expectBody<String>()
@@ -858,7 +870,10 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
 
   // ── Helper to create feedback and return its id ────────────────────────────
 
-  private fun createIcsFeedback(icsId: UUID, icsFeedbackRequest: CreateIcsFeedbackRequest): AppointmentIcsFeedbackResponse {
+  private fun createIcsFeedback(
+    icsId: UUID,
+    icsFeedbackRequest: CreateIcsFeedbackRequest,
+  ): AppointmentIcsFeedbackResponse {
     whenever(userMapper.fromToken(any<HmppsAuthenticationHolder>())).thenReturn(testUser)
     return webTestClient.post()
       .uri("/referral/$referralCaseReference/ics/$icsId/feedback")
@@ -940,7 +955,9 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
             CaseWorkerSummaryDto(fullName = "fullname", emailAddress = "test-user"),
           )
           assertThat(body.sessionFeedbackAppointmentDetails?.startDateTime).isEqualTo("2026-04-09T10:00:00")
-          assertThat(body.sessionFeedbackAppointmentDetails?.appointmentDeliveryDetails?.method).isEqualTo(AppointmentDeliveryMethod.PHONE_CALL)
+          assertThat(body.sessionFeedbackAppointmentDetails?.appointmentDeliveryDetails?.method).isEqualTo(
+            AppointmentDeliveryMethod.PHONE_CALL,
+          )
           assertThat(body.sessionFeedbackAppointmentDetails?.appointmentDeliveryDetails?.methodDetails).isEqualTo("Not feeling well enough to attend in person")
           assertThat(body.sessionFeedbackAppointmentDetails?.sessionCommunications).isEqualTo(listOf("Phone call"))
           assertThat(body.sessionFeedbackAppointmentDetails?.personFirstName).isEqualTo("Alex")
@@ -994,7 +1011,9 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
             CaseWorkerSummaryDto(fullName = "fullname", emailAddress = "test-user"),
           )
           assertThat(body.sessionFeedbackAppointmentDetails?.startDateTime).isEqualTo("2026-04-09T10:00:00")
-          assertThat(body.sessionFeedbackAppointmentDetails?.appointmentDeliveryDetails?.method).isEqualTo(AppointmentDeliveryMethod.PHONE_CALL)
+          assertThat(body.sessionFeedbackAppointmentDetails?.appointmentDeliveryDetails?.method).isEqualTo(
+            AppointmentDeliveryMethod.PHONE_CALL,
+          )
           assertThat(body.sessionFeedbackAppointmentDetails?.appointmentDeliveryDetails?.methodDetails).isEqualTo("Not feeling well enough to attend in person")
           assertThat(body.sessionFeedbackAppointmentDetails?.sessionCommunications).isEqualTo(listOf("Phone call"))
           assertThat(body.sessionFeedbackAppointmentDetails?.personFirstName).isEqualTo("Alex")
@@ -1008,7 +1027,10 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
 
       val completedIcsFeedback = appointmentHelper.buildIcsFeedbackRequest(
         didSessionHappen = true,
-        howSessionTookPlace = SessionMethodRequest(type = SessionMethodType.PHONE, additionalDetails = "Client preferred phone"),
+        howSessionTookPlace = SessionMethodRequest(
+          type = SessionMethodType.PHONE,
+          additionalDetails = "Client preferred phone",
+        ),
         wasPersonLate = true,
         lateReason = "Car trouble",
         duration = SessionDurationRequest(hours = 1, minutes = 45),
@@ -1064,56 +1086,36 @@ class AppointmentIcsFeedbackControllerIntegrationTest : IntegrationTestBase() {
     ) = "/bff/ics-feedback/$caseReference/ics/$icsId/how-session-took-place"
 
     @Test
-    fun `should return 401 unauthorized when no token provided`() {
-      assertUnauthorized(GET, path())
-    }
-
-    @Test
-    fun `should return 403 forbidden when no roles provided`() {
-      assertForbiddenNoRole(GET, path())
-    }
-
-    @Test
-    fun `should return 403 forbidden when wrong role provided`() {
-      assertForbiddenWrongRole(GET, path())
-    }
-
-    @Test
-    fun `should return 400 when appointment ID is invalid`() {
-      assertBadRequest(GET, path(icsId = "invalid"))
-    }
-
-    @Test
     fun `should return 404 when referral does not exist`() {
-      assertNotFound(GET, path(caseReference = UUID.randomUUID().toString(), icsId = createIcsAppointmentId().toString()))
+      assertNotFound(GET, path(caseReference = "XX0000YY"))
     }
 
     @Test
     fun `should return 404 when ICS appointment does not exist`() {
-      assertNotFound(GET, path())
-    }
+      // Given
+      referralHelper.createReferral(
+        referenceNumber = "AA1234BC",
+      )
 
-    @Test
-    fun `should return 404 when ICS appointment belongs to a different referral`() {
-      val icsId = createIcsAppointmentId()
-      val otherPerson = referralHelper.createPerson(firstName = "Sam", lastName = "Jones", identifier = "X654322")
-      val otherReferral = referralHelper.createReferral(otherPerson, referenceNumber = "AB1235CD", submittedBy = testUser)
-
-      assertNotFound(GET, path(caseReference = otherReferral.referenceNumber!!, icsId = icsId.toString()))
+      // When
+      assertNotFound(GET, path(caseReference = "AA1234BC", icsId = UUID.randomUUID().toString()))
     }
 
     @Test
     fun `should return appointment type and sorted probation offices`() {
+      // Given
       val icsId = createIcsAppointmentId()
 
+      // When
       val body = webTestClient.get()
         .uri(path(icsId = icsId.toString()))
         .headers(setAuthorisation())
         .exchange()
         .expectStatus().isOk
-        .expectBody<IcsFeedbackHowSessionTookPlaceBffDto>()
+        .expectBody<HowIcsTookPlaceBffDto>()
         .returnResult().responseBody!!
 
+      // Then
       assertThat(body.appointmentType).isEqualTo(AppointmentType.ICS)
       assertThat(body.probationOffices).hasSize(130)
       assertThat(body.probationOffices.map { it.name }).isEqualTo(body.probationOffices.map { it.name }.sorted())

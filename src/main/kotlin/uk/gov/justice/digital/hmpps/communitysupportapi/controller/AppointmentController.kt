@@ -25,13 +25,13 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.AppointmentIcsRespon
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentReferenceDataBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.HowIcsTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowSessionTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowTheyTriedToContactThePersonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalNeedsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
@@ -378,13 +378,13 @@ class AppointmentController(
     appointmentService.getIcsFeedbackAppointmentSummary(caseReference, request.icsId),
   )
 
-  @Operation(summary = "Get probation offices for the ICS feedback how-session-took-place page")
+  @Operation(summary = "Reference data for describing how an ICS took place")
   @ApiResponses(
     value = [
       ApiResponse(
         responseCode = "200",
         description = "Get ICS feedback how session took place details",
-        content = [Content(mediaType = "application/json", schema = Schema(implementation = IcsFeedbackHowSessionTookPlaceBffDto::class))],
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = HowIcsTookPlaceBffDto::class))],
       ),
       ApiResponse(
         responseCode = "404",
@@ -397,10 +397,10 @@ class AppointmentController(
   fun getIcsFeedbackHowSessionTookPlace(
     @PathVariable caseReference: String,
     @PathVariable icsId: UUID,
-  ): ResponseEntity<IcsFeedbackHowSessionTookPlaceBffDto> {
+  ): ResponseEntity<HowIcsTookPlaceBffDto> {
     log.info("GET /bff/ics-feedback/{}/ics/{}/how-session-took-place", caseReference, icsId)
     return ResponseEntity.ok(
-      appointmentService.getIcsFeedbackHowSessionTookPlace(caseReference, icsId),
+      appointmentService.getHowIcsTookPlaceData(caseReference, icsId),
     )
   }
 

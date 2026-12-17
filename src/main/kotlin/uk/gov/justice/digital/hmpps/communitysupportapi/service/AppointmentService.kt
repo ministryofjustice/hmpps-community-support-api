@@ -13,12 +13,12 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRef
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateAppointmentTypeOptionDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.CreateIcsFeedbackRequest
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.HowIcsTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsChangeReasonBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackAttendanceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackCheckAnswersBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackDidSessionTakePlaceBffDto
-import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackHowSessionTookPlaceBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackIdentifiedAdditionalSupportNeedsBffResponseDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDetailsBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.IcsFeedbackSessionDto
@@ -360,16 +360,13 @@ class AppointmentService(
     return IcsFeedbackSessionDto.from(personName, appointmentHistory)
   }
 
-  /**
-   * Returns probation offices and appointment session details by a referral.
-   */
   @Transactional(readOnly = true)
-  fun getIcsFeedbackHowSessionTookPlace(caseReference: String, icsId: UUID): IcsFeedbackHowSessionTookPlaceBffDto {
+  fun getHowIcsTookPlaceData(caseReference: String, icsId: UUID): HowIcsTookPlaceBffDto {
     val referral = referralLookupService.findByCaseIdentifier(caseReference)
     val appointment = getIcsAppointmentHistoryForReferral(referral, icsId)
 
     val probationOffices: List<ProbationOffice> = referenceDataService.getProbationOffices()
-    return IcsFeedbackHowSessionTookPlaceBffDto(
+    return HowIcsTookPlaceBffDto(
       appointmentType = appointment.appointment.type,
       probationOffices = probationOffices,
     )
