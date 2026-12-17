@@ -135,17 +135,17 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
   }
 
   @Test
-  fun `should return the seeded free text JCS question group for ordinal 6`() {
+  fun `should return the last JCS question group with no next page`() {
     val group = webTestClient.get()
-      .uri("/bff/referral/$referralReference/report/jcs/questions/6")
+      .uri("/bff/referral/$referralReference/report/jcs/questions/8")
       .headers(setAuthorisation())
       .exchange()
       .expectStatus().isOk
       .expectBody<QuestionGroupBffDto>()
       .returnResult().responseBody!!
 
-    assertThat(group.groupName).isEqualTo("Social capital strengths")
-    assertThat(group.next).isEqualTo(7)
+    assertThat(group.groupName).isEqualTo("Community capital strengths")
+    assertThat(group.next).isNull()
     assertThat(group.questions).hasSize(1)
   }
 
