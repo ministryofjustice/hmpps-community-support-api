@@ -51,7 +51,8 @@ class DttService(
     val group = groups.firstOrNull { it.orderNumber == ordinal }
       ?: throw NotFoundException("No JCS question group found for ordinal $ordinal")
     val next = groups.filter { it.orderNumber > ordinal }.minOfOrNull { it.orderNumber }
-    return QuestionGroupBffDto.from(group, next, fullName)
+    val previous = groups.filter { it.orderNumber < ordinal }.maxOfOrNull { it.orderNumber }
+    return QuestionGroupBffDto.from(group, next, previous, fullName)
   }
 
   @Transactional(readOnly = true)

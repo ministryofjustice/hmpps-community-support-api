@@ -8,6 +8,7 @@ import java.util.UUID
 
 data class QuestionGroupBffDto(
   val next: Int?,
+  val previous: Int?,
   val groupName: String,
   val description: String?,
   val questions: List<Question>,
@@ -29,8 +30,9 @@ data class QuestionGroupBffDto(
   )
 
   companion object {
-    fun from(group: ReferenceDttQuestionGroup, next: Int?, fullName: String?): QuestionGroupBffDto = QuestionGroupBffDto(
+    fun from(group: ReferenceDttQuestionGroup, next: Int?, previous: Int?, fullName: String?): QuestionGroupBffDto = QuestionGroupBffDto(
       next = next,
+      previous = previous,
       groupName = group.title,
       description = group.description?.replace("{{ fullName }}", fullName.orEmpty()),
       questions = group.questions.sortedBy { it.orderNumber }.map { it.toDto() },
