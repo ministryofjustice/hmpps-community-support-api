@@ -4077,6 +4077,13 @@
               "null"
             ]
           },
+          "previous": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/Question"
