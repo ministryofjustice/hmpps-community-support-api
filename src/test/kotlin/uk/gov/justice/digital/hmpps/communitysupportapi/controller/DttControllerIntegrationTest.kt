@@ -125,10 +125,9 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       .returnResult().responseBody!!
 
     assertThat(group.groupName).isEqualTo("Quality of life")
-    assertThat(group.description).isEqualTo("Based on {{ fullName }}'s responses, enter a score between 0 to 10 for how they are feeling today, where 0 means very poor and 10 means very good.")
+    assertThat(group.description).isEqualTo("Based on John Smith's responses, enter a score between 0 to 10 for how they are feeling today, where 0 means very poor and 10 means very good.")
     assertThat(group.next).isEqualTo(2)
     assertThat(group.questions).hasSize(12)
-    assertThat(group.description).isEqualTo("Answer yes or no based on John Smith's answers")
     val firstQuestion = group.questions.first()
     assertThat(firstQuestion.id).isEqualTo(UUID.fromString("dd720000-0000-4000-8000-000000000014"))
     assertThat(firstQuestion.possibleAnswers.map { it.value }).containsExactlyElementsOf((0..10).map { it.toString() })
