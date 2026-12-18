@@ -1621,7 +1621,35 @@ class AppointmentControllerIntegrationTest : IntegrationTestBase() {
           body.upcomingAppointments.first().appointmentDate shouldBe appointmentDateTime.toLocalDate()
           body.upcomingAppointments.first().appointmentTime shouldBe AppointmentTimeResponse(hour = 3, minute = 0, amPm = "pm")
           body.upcomingAppointments.first().appointmentStatus shouldBe AppointmentStatusHistoryType.SCHEDULED
+          body.upcomingAppointments.first().icsFeedbackId shouldBe null
           body.pastAppointments shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun `should return ICS feedback id with appointment summary`() {
+      val person = referralHelper.createPerson()
+      val referral = referralHelper.createReferral(person, submittedBy = testUser, referenceNumber = caseReference)
+      val appointment = appointmentHelper.createAppointment(referral, type = AppointmentType.ICS)
+      val history = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        user = testUser,
+        appointmentDateTime = LocalDateTime.of(2026, 9, 22, 12, 0),
+        communications = emptyList(),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment)
+      val feedback = appointmentHelper.createIcsFeedback(history, testUser)
+
+      webTestClient.get()
+        .uri("/bff/referral/$caseReference/appointments")
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<ReferralAppointmentsBffResponseDto>()
+        .consumeWith { response ->
+          val summary = response.responseBody!!.upcomingAppointments.single()
+          summary.id shouldBe history.id
+          summary.icsFeedbackId shouldBe feedback.id
         }
     }
 

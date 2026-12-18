@@ -241,17 +241,23 @@ data class ReferralAppointmentsPersonDetailsDto(
 
 data class ReferralAppointmentSummaryDto(
   val id: UUID,
+  val icsFeedbackId: UUID?,
   val label: String,
   val appointmentDate: LocalDate,
   val appointmentTime: AppointmentTimeResponse,
   val appointmentStatus: AppointmentStatusHistoryType,
 ) {
   companion object {
-    fun from(appointment: AppointmentHistory, status: AppointmentStatusHistoryType): ReferralAppointmentSummaryDto {
-      val appointmentDateTime = appointment.appointmentDateTime
+    fun from(
+      appointmentHistory: AppointmentHistory,
+      status: AppointmentStatusHistoryType,
+      icsFeedbackId: UUID?,
+    ): ReferralAppointmentSummaryDto {
+      val appointmentDateTime = appointmentHistory.appointmentDateTime
       return ReferralAppointmentSummaryDto(
-        id = appointment.id,
-        label = appointment.appointment.type.toDisplayLabel(),
+        id = appointmentHistory.id,
+        icsFeedbackId = icsFeedbackId,
+        label = appointmentHistory.appointment.type.toDisplayLabel(),
         appointmentDate = appointmentDateTime.toLocalDate(),
         appointmentTime = appointmentDateTime.toLocalTime().toAppointmentTimeResponse(),
         appointmentStatus = status,
