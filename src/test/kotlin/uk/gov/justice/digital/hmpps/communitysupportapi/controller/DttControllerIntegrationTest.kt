@@ -126,6 +126,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
 
     assertThat(group.groupName).isEqualTo("Quality of life")
     assertThat(group.description).isEqualTo("Based on John Smith's responses, enter a score between 0 to 10 for how they are feeling today, where 0 means very poor and 10 means very good.")
+    assertThat(group.previous).isNull()
     assertThat(group.next).isEqualTo(2)
     assertThat(group.questions).hasSize(6)
     val firstQuestion = group.questions.first()
@@ -144,8 +145,24 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       .returnResult().responseBody!!
 
     assertThat(group.groupName).isEqualTo("Community capital strengths")
+    assertThat(group.previous).isEqualTo(7)
     assertThat(group.next).isNull()
     assertThat(group.questions).hasSize(1)
+  }
+
+  @Test
+  fun `should return the previous and next JCS question groups for a middle group`() {
+    val group = webTestClient.get()
+      .uri("/bff/referral/$referralReference/report/jcs/questions/6")
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<QuestionGroupBffDto>()
+      .returnResult().responseBody!!
+
+    assertThat(group.groupName).isEqualTo("Social capital strengths")
+    assertThat(group.previous).isEqualTo(5)
+    assertThat(group.next).isEqualTo(7)
   }
 
   @Test
