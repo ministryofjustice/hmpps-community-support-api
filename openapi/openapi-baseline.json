@@ -2896,6 +2896,77 @@
         ],
         "type": "object"
       },
+      "IcsAppointmentDetailsBffDto": {
+        "properties": {
+          "bookedByEmailAddress": {
+            "type": "string"
+          },
+          "bookedByName": {
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "icsHistory": {
+            "items": {
+              "$ref": "#/components/schemas/IcsAppointmentHistoryItemDto"
+            },
+            "type": "array"
+          },
+          "sessionCommunications": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sessionMethod": {
+            "$ref": "#/components/schemas/SessionMethod"
+          },
+          "startTime": {
+            "$ref": "#/components/schemas/AppointmentTimeResponse"
+          }
+        },
+        "required": [
+          "bookedByEmailAddress",
+          "bookedByName",
+          "date",
+          "icsHistory",
+          "sessionCommunications",
+          "sessionMethod",
+          "startTime"
+        ],
+        "type": "object"
+      },
+      "IcsAppointmentHistoryItemDto": {
+        "properties": {
+          "appointmentIcsId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "dateAndTime": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "SCHEDULED",
+              "NEEDS_FEEDBACK",
+              "COMPLETED",
+              "CHANGED",
+              "DID_NOT_ATTEND",
+              "DID_NOT_HAPPEN"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointmentIcsId",
+          "dateAndTime",
+          "status"
+        ],
+        "type": "object"
+      },
       "IcsChangeDetailsBffDto": {
         "properties": {
           "appointmentDate": {
@@ -4071,6 +4142,13 @@
             "type": "string"
           },
           "next": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "previous": {
             "format": "int32",
             "type": [
               "integer",
@@ -7415,6 +7493,53 @@
           }
         },
         "summary": "Get a single ICS appointment by ID",
+        "tags": [
+          "appointment-controller"
+        ]
+      }
+    },
+    "/bff/referral/{caseReference}/ics/{icsId}/details": {
+      "get": {
+        "description": "Returns details of an ICS appointment and the history of other ICS appointments for the referral",
+        "operationId": "getIcsAppointmentDetails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caseReference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "icsId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcsAppointmentDetailsBffDto"
+                }
+              }
+            },
+            "description": "ICS appointment details and history"
+          },
+          "404": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Referral or ICS appointment not found"
+          }
+        },
+        "summary": "Get ICS appointment details and appointment history",
         "tags": [
           "appointment-controller"
         ]
