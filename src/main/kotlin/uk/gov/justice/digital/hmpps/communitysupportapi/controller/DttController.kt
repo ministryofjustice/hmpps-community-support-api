@@ -16,12 +16,14 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.service.DttService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
+import java.util.UUID
 
 @RestController
 @PreAuthorize("hasAnyRole('ROLE_IPB_FRONTEND_RW')")
@@ -71,6 +73,20 @@ class DttController(
   )
   @GetMapping("/bff/referral/{caseReference}/report/jcs/check-answers")
   fun getCheckAnswers(@PathVariable caseReference: String): DttCheckAnswersBffDto = dttService.checkAnswers(caseReference)
+
+  @Operation(summary = "Get a submitted DTT survey's questions and answers for a referral")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "DTT survey questions and answers retrieved",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = DttSubmissionBffDto::class))],
+      ),
+      ApiResponse(responseCode = "404", description = "Referral or submission not found", content = [Content(mediaType = "application/json")]),
+    ],
+  )
+  @GetMapping("/bff/referral/{caseReference}/report/jcs/submissions/{submissionId}")
+  fun getSubmission(@PathVariable caseReference: String, @PathVariable submissionId: UUID): DttSubmissionBffDto = dttService.getSubmission(caseReference, submissionId)
 
   @Operation(summary = "Submit Distance Travelled Tool answers for a referral")
   @PostMapping("/referral/{referralReference}/dtt/submissions")

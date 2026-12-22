@@ -11,11 +11,14 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.POST
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.queryForList
+import org.springframework.jdbc.core.queryForObject
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.reactive.server.expectBody
 import uk.gov.justice.digital.hmpps.communitysupportapi.authorization.UserMapper
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
@@ -60,17 +63,18 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     jdbc.update("DELETE FROM reference_dtt_version WHERE id = ?", futureVersionId)
   }
 
-  private fun request(): DttSubmissionRequest {
+  private fun request(choiceOrder: Int = 1): DttSubmissionRequest {
     val answers = jdbc.query(
       """
       SELECT q.id AS question_id, a.id AS answer_id
       FROM reference_dtt_question q
       JOIN reference_dtt_question_group g ON g.id = q.group_id
-      JOIN reference_dtt_question_possible_answer a ON a.question_id = q.id AND a.order_number = 1
+      JOIN reference_dtt_question_possible_answer a ON a.question_id = q.id AND a.order_number = ?
       WHERE g.version_id = ?
       ORDER BY g.order_number, q.order_number
       """.trimIndent(),
       { rs, _ -> DttAnswerRequest(rs.getObject("question_id", UUID::class.java), rs.getObject("answer_id", UUID::class.java)) },
+      choiceOrder,
       versionId,
     )
     return DttSubmissionRequest(versionId, answers)
@@ -85,6 +89,123 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     .uri("/bff/referral/$referralReference/report/jcs/check-answers")
     .headers(setAuthorisation())
     .exchange()
+
+  private fun submissionUri(submissionId: UUID, caseReference: String = referralReference) = "/bff/referral/$caseReference/report/jcs/submissions/$submissionId"
+
+  private fun getSubmission(submissionId: UUID, caseReference: String = referralReference) = webTestClient.get()
+    .uri(submissionUri(submissionId, caseReference))
+    .headers(setAuthorisation())
+    .exchange()
+
+  private fun submissionSnapshot() = listOf(
+    jdbc.queryForList("SELECT * FROM dtt_submission ORDER BY id"),
+    jdbc.queryForList("SELECT * FROM dtt_submitted_multiple_choice_answer ORDER BY id"),
+    jdbc.queryForList("SELECT * FROM dtt_submitted_free_text_answer ORDER BY id"),
+    jdbc.queryForList("SELECT * FROM dtt_submission_score ORDER BY id"),
+  )
+
+  @Test
+  fun `returns ordered survey questions and answers without modifying the submission`() {
+    val textQuestion = UUID.fromString("dd720000-0000-4000-8000-000000000013")
+    val text = "Family <strong>support</strong>\nFriends & neighbours"
+    val request = request().let { request ->
+      request.copy(
+        answers = request.answers.map { answer ->
+          when (answer.questionId) {
+            UUID.fromString("dd720000-0000-4000-8000-000000000014") -> answer.copy(possibleAnswerId = UUID.fromString("dd780000-0000-4000-8000-000000000107"))
+            UUID.fromString("dd720000-0000-4000-8000-000000000001") -> answer.copy(possibleAnswerId = UUID.fromString("dd740000-0000-4000-8000-000000000001"))
+            else -> answer
+          }
+        } + DttAnswerRequest(textQuestion, freeText = text),
+      )
+    }
+    val submission = post(request).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
+    val before = submissionSnapshot()
+    val structure = getCheckAnswers().expectBody<DttCheckAnswersBffDto>().returnResult().responseBody!!
+
+    val response = getSubmission(submission.id).expectStatus().isOk.expectBody<DttSubmissionBffDto>().returnResult().responseBody!!
+
+    response.submissionId shouldBe submission.id
+    response.versionId shouldBe versionId
+    response.title shouldBe "Survey Answers"
+    response.heading shouldBe "Survey Answers"
+    response.pageTitle shouldBe "Survey Answers"
+    response.summaryLists.map { it.title } shouldBe structure.summaryLists.map { it.title }
+    response.summaryLists.map { group -> group.rows.map { it.questionId to it.key.text } } shouldBe
+      structure.summaryLists.map { group -> group.rows.map { it.questionId to it.key.text } }
+    response.summaryLists.first().rows.first().value.text shouldBe "7"
+    response.summaryLists.first().rows.last().value.text shouldBe "Not provided"
+    response.summaryLists[4].rows.first().value.text shouldBe "No"
+    response.summaryLists[4].rows[1].value.text shouldBe "Yes"
+    response.summaryLists[5].rows.single().value.text shouldBe text
+    getSubmission(submission.id).expectStatus().isOk.expectBody()
+      .jsonPath("$.scores").doesNotExist()
+      .jsonPath("$.summaryLists[0].rows[0].key.text").isEqualTo("How good is your emotional wellbeing?")
+      .jsonPath("$.summaryLists[0].rows[0].value.text").isEqualTo("7")
+      .jsonPath("$.summaryLists[5].rows[0].value.text").isEqualTo(text)
+      .jsonPath("$.summaryLists[5].rows[0].value.html").doesNotExist()
+      .jsonPath("$.summaryLists[0].rows[0].key.html").doesNotExist()
+      .jsonPath("$.summaryLists[0].rows[0].actions").doesNotExist()
+    submissionSnapshot() shouldBe before
+  }
+
+  @Test
+  fun `retrieves answers from the requested submission`() {
+    val first = post(request()).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
+    val second = post(request(choiceOrder = 2)).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
+
+    val response = getSubmission(second.id, referralId.toString()).expectStatus().isOk.expectBody<DttSubmissionBffDto>().returnResult().responseBody!!
+    response.submissionId shouldBe second.id
+    response.summaryLists.first().rows.first().value.text shouldBe "1"
+    response.summaryLists[4].rows.first().value.text shouldBe "No"
+    getSubmission(first.id).expectStatus().isOk.expectBody()
+      .jsonPath("$.submissionId").isEqualTo(first.id.toString())
+      .jsonPath("$.summaryLists[0].rows[0].value.text").isEqualTo("0")
+      .jsonPath("$.summaryLists[4].rows[0].value.text").isEqualTo("Yes")
+  }
+
+  @Test
+  fun `retrieves a submission using its original version after a newer version is activated`() {
+    val submission = post(request()).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
+    jdbc.update("INSERT INTO reference_dtt_version (id, active_from) VALUES (?, CURRENT_DATE)", futureVersionId)
+
+    val response = getSubmission(submission.id).expectStatus().isOk.expectBody<DttSubmissionBffDto>().returnResult().responseBody!!
+
+    response.versionId shouldBe versionId
+    response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 1, 12, 1, 12, 1)
+    response.summaryLists.first().rows.first().value.text shouldBe "0"
+  }
+
+  @Test
+  fun `submission answers require authorization and a submission belonging to the referral`() {
+    val submission = post(request()).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
+    val otherReferral = referralHelper.createReferral(
+      person = referralHelper.createPerson(identifier = "X654321"),
+      referenceNumber = "XY5678ZZ",
+      submittedBy = referralHelper.ensureReferralUser(),
+    )
+
+    assertUnauthorized(GET, submissionUri(submission.id))
+    assertForbiddenWrongRole(GET, submissionUri(submission.id))
+    assertNotFound(GET, submissionUri(UUID.randomUUID()))
+    assertNotFound(GET, submissionUri(submission.id, "ZZ9999ZZ"))
+    assertNotFound(GET, submissionUri(submission.id, otherReferral.referenceNumber!!))
+  }
+
+  @Test
+  fun `retrieves submission answers without depending on scoring rules`() {
+    val submission = post(request()).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
+    val choiceId = request().answers.first().possibleAnswerId!!
+    val temporaryChoiceId = UUID.randomUUID()
+    jdbc.update("UPDATE reference_dtt_answer_score SET possible_answer_id = ? WHERE possible_answer_id = ?", temporaryChoiceId, choiceId) shouldBe 1
+    try {
+      getSubmission(submission.id).expectStatus().isOk.expectBody()
+        .jsonPath("$.summaryLists[0].rows[0].value.text").isEqualTo("0")
+        .jsonPath("$.scores").doesNotExist()
+    } finally {
+      jdbc.update("UPDATE reference_dtt_answer_score SET possible_answer_id = ? WHERE possible_answer_id = ?", choiceId, temporaryChoiceId)
+    }
+  }
 
   @Test
   fun `should return unauthorized without a token`() {
@@ -173,7 +294,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
   @Test
   fun `question group accepts a missing error message`() {
     val questionId = UUID.fromString("dd720000-0000-4000-8000-000000000001")
-    val originalMessage = jdbc.queryForObject("SELECT error_message FROM reference_dtt_question WHERE id = ?", String::class.java, questionId)
+    val originalMessage = jdbc.queryForObject<String>("SELECT error_message FROM reference_dtt_question WHERE id = ?", questionId)
     jdbc.update("UPDATE reference_dtt_question SET error_message = NULL WHERE id = ?", questionId) shouldBe 1
     try {
       val group = webTestClient.get()
@@ -198,7 +319,12 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     response.versionId shouldBe versionId
     response.summaryLists.map { it.title } shouldBe listOf("Quality of life", "Wellbeing", "Personal capital statements", "Personal capital strengths", "Social capital statements", "Social capital strengths", "Community capital statements", "Community capital strengths")
     val rows = response.summaryLists.flatMap { it.rows }
-    rows.map { it.questionId } shouldBe ((14..37) + (1..13) + (38..50)).map {
+    val questionNumbers = buildList {
+      addAll(14..37)
+      addAll(1..13)
+      addAll(38..50)
+    }
+    rows.map { it.questionId } shouldBe questionNumbers.map {
       UUID.fromString("dd720000-0000-4000-8000-${it.toString().padStart(12, '0')}")
     }
     rows.map { it.key.text } shouldBe listOf(
@@ -254,7 +380,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       "What do you see as your main strengths in terms of your memberships of groups and societies?",
     )
     response.summaryLists.map { it.rows.size } shouldBe listOf(6, 5, 12, 1, 12, 1, 12, 1)
-    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
+    jdbc.queryForObject<Int>("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", referralId) shouldBe 0
 
     getCheckAnswers().expectStatus().isOk.expectBody()
       .jsonPath("$.summaryLists[0].rows[0].key.text").isEqualTo("How good is your emotional wellbeing?")
@@ -310,18 +436,16 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     val response = post(request).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
 
     response.versionId shouldBe versionId
-    jdbc.queryForObject("SELECT created_by FROM dtt_submission WHERE id = ? AND referral_id = ?", String::class.java, response.id, referralId) shouldBe "test-user"
-    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?", Int::class.java, response.id) shouldBe 45
-    jdbc.queryForObject("SELECT free_text FROM dtt_submitted_free_text_answer WHERE submission_id = ?", String::class.java, response.id) shouldBe "Family support"
-    val savedChoiceIds = jdbc.queryForList(
+    jdbc.queryForObject<String>("SELECT created_by FROM dtt_submission WHERE id = ? AND referral_id = ?", response.id, referralId) shouldBe "test-user"
+    jdbc.queryForObject<Int>("SELECT COUNT(*) FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?", response.id) shouldBe 45
+    jdbc.queryForObject<String>("SELECT free_text FROM dtt_submitted_free_text_answer WHERE submission_id = ?", response.id) shouldBe "Family support"
+    val savedChoiceIds = jdbc.queryForList<UUID>(
       "SELECT possible_answer_id FROM dtt_submitted_multiple_choice_answer WHERE submission_id = ?",
-      UUID::class.java,
       response.id,
     )
     savedChoiceIds.toSet() shouldBe request.answers.mapNotNull { it.possibleAnswerId }.toSet()
-    val areas = jdbc.queryForList(
+    val areas = jdbc.queryForList<UUID>(
       "SELECT answer_area_id FROM dtt_submission_score WHERE submission_id = ?",
-      UUID::class.java,
       response.id,
     )
     areas.toSet() shouldBe setOf(
@@ -344,12 +468,17 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     val request = request()
     val no = UUID.fromString("dd740000-0000-4000-8000-000000000001")
     val socialAnswers = request.answers.drop(21)
-    val mixed = request.copy(answers = request.answers.take(21) + listOf(socialAnswers.first().copy(possibleAnswerId = no)) + socialAnswers.drop(1))
+    val mixed = request.copy(
+      answers = buildList {
+        addAll(request.answers.take(21))
+        add(socialAnswers.first().copy(possibleAnswerId = no))
+        addAll(socialAnswers.drop(1))
+      },
+    )
     val response = post(mixed).expectStatus().isCreated.expectBody<DttSubmissionResponse>().returnResult().responseBody!!
 
-    val areas = jdbc.queryForList(
+    val areas = jdbc.queryForList<UUID>(
       "SELECT answer_area_id FROM dtt_submission_score WHERE submission_id = ?",
-      UUID::class.java,
       response.id,
     )
     areas.size shouldBe 11
@@ -376,7 +505,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     jdbc.update("UPDATE reference_dtt_answer_score SET possible_answer_id = ? WHERE possible_answer_id = ?", temporaryChoiceId, choiceId) shouldBe 1
     try {
       post(request).expectStatus().is5xxServerError
-      jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
+      jdbc.queryForObject<Int>("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", referralId) shouldBe 0
     } finally {
       jdbc.update("UPDATE reference_dtt_answer_score SET possible_answer_id = ? WHERE possible_answer_id = ?", choiceId, temporaryChoiceId)
     }
@@ -396,7 +525,7 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
       valid.copy(answers = valid.answers + DttAnswerRequest(UUID.fromString("dd720000-0000-4000-8000-000000000013"), freeText = " ")),
     )
     invalid.forEach { post(it).expectStatus().isBadRequest }
-    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
+    jdbc.queryForObject<Int>("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", referralId) shouldBe 0
   }
 
   @Test
@@ -404,14 +533,14 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     val request = request()
     post(request).expectStatus().isCreated
     post(request).expectStatus().isCreated
-    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 2
+    jdbc.queryForObject<Int>("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", referralId) shouldBe 2
   }
 
   @Test
   fun `rejects a version superseded by a newer active version`() {
     jdbc.update("INSERT INTO reference_dtt_version (id, active_from) VALUES (?, CURRENT_DATE)", futureVersionId)
     post(request()).expectStatus().isBadRequest
-    jdbc.queryForObject("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", Int::class.java, referralId) shouldBe 0
+    jdbc.queryForObject<Int>("SELECT COUNT(*) FROM dtt_submission WHERE referral_id = ?", referralId) shouldBe 0
   }
 
   @Test

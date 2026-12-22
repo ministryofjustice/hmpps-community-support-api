@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttAnswerRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttCheckAnswersBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
@@ -31,6 +32,7 @@ class DttService(
   private val versionSelector: DttVersionSelector,
   private val submitter: DttSubmitter,
   private val personRepository: PersonRepository,
+  private val submissions: DttSubmissionRepository,
 ) {
   @Transactional(readOnly = true)
   fun getStartJcsReportPageDetails(caseReference: String): JcsStartBffDto {
@@ -59,6 +61,21 @@ class DttService(
   fun checkAnswers(caseReference: String): DttCheckAnswersBffDto {
     referralLookupService.findByCaseIdentifier(caseReference)
     return DttCheckAnswersBffDto.from(versionSelector.currentVersion())
+  }
+
+  @Transactional(readOnly = true)
+  fun getSubmission(caseReference: String, submissionId: UUID): DttSubmissionBffDto {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val submission = submissions.findByIdAndReferralId(submissionId, referral.id)
+      ?: throw NotFoundException("DTT submission $submissionId not found for referral $caseReference")
+    val version = checkNotNull(submission.version) { "Missing version for DTT submission $submissionId" }
+    val choices = submission.multipleChoiceAnswers.map {
+      checkNotNull(it.selectedPossibleAnswer) { "Missing selected choice for DTT answer ${it.id}" }
+    }
+    val answers = choices.associate { it.questionId to it.value } +
+      submission.freeTextAnswers.associate { it.questionId to it.freeText }
+
+    return DttSubmissionBffDto.from(submission.id, version, answers)
   }
 
   @Transactional

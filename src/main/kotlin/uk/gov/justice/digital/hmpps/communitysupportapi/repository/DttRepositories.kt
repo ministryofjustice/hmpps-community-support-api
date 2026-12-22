@@ -10,4 +10,6 @@ interface ReferenceDttVersionRepository : JpaRepository<ReferenceDttVersion, UUI
   fun findFirstByActiveFromLessThanEqualOrderByActiveFromDesc(activeFrom: LocalDate): ReferenceDttVersion?
 }
 
-interface DttSubmissionRepository : JpaRepository<DttSubmission, UUID>
+interface DttSubmissionRepository : JpaRepository<DttSubmission, UUID> {
+  fun findByIdAndReferralId(id: UUID, referralId: UUID): DttSubmission?
+}
