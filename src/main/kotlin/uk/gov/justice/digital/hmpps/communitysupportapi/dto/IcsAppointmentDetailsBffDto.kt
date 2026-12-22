@@ -7,6 +7,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 data class IcsAppointmentDetailsBffDto(
+  val appointmentHistoryId: UUID,
+  val referralFirstName: String,
   val bookedByName: String,
   val bookedByEmailAddress: String,
   val date: LocalDate,
@@ -16,7 +18,9 @@ data class IcsAppointmentDetailsBffDto(
   val icsHistory: List<IcsAppointmentHistoryItemDto>,
 ) {
   companion object {
-    fun from(appointmentHistory: AppointmentHistory, icsHistory: List<IcsAppointmentHistoryItemDto>) = IcsAppointmentDetailsBffDto(
+    fun from(appointmentHistory: AppointmentHistory, referralName: ReferralNameDto, icsHistory: List<IcsAppointmentHistoryItemDto>) = IcsAppointmentDetailsBffDto(
+      appointmentHistoryId = appointmentHistory.id,
+      referralFirstName = referralName.firstName,
       bookedByName = appointmentHistory.createdBy.fullName,
       bookedByEmailAddress = appointmentHistory.createdBy.hmppsAuthUsername,
       date = appointmentHistory.appointmentDateTime.toLocalDate(),
