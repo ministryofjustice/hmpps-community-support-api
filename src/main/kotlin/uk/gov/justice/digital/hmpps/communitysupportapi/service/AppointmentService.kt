@@ -308,7 +308,7 @@ class AppointmentService(
       }
       IcsAppointmentHistoryItemDto.from(icsAppointment, appointmentStatus)
     }
-    return IcsAppointmentDetailsBffDto.from(appointmentHistory, history)
+    return IcsAppointmentDetailsBffDto.from(appointmentHistory, getReferralName(appointmentHistory.appointment), history)
   }
 
   /**
