@@ -1151,6 +1151,8 @@ class AppointmentControllerIntegrationTest : IntegrationTestBase() {
         .expectBody<IcsAppointmentDetailsBffDto>()
         .consumeWith { result ->
           val body = result.responseBody!!
+          body.appointmentHistoryId shouldBe icsAppointment.id
+          body.referralFirstName shouldBe "Alex"
           body.icsHistory shouldBe emptyList()
         }
     }
