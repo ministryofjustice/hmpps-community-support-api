@@ -306,7 +306,8 @@ class AppointmentService(
       }
       IcsAppointmentHistoryItemDto.from(icsAppointment, appointmentStatus)
     }
-    return IcsAppointmentDetailsBffDto.from(appointmentHistory, getReferralName(appointmentHistory.appointment), history)
+    val icsFeedbackId = appointmentIcsFeedbackRepository.findByAppointmentIcsId(icsId)?.id
+    return IcsAppointmentDetailsBffDto.from(appointmentHistory, getReferralName(appointmentHistory.appointment), history, icsFeedbackId)
   }
 
   /**
