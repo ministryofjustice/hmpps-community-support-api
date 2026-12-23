@@ -1151,9 +1151,32 @@ class AppointmentControllerIntegrationTest : IntegrationTestBase() {
         .expectBody<IcsAppointmentDetailsBffDto>()
         .consumeWith { result ->
           val body = result.responseBody!!
-          body.appointmentHistoryId shouldBe icsAppointment.id
+          body.icsFeedbackId shouldBe null
           body.referralFirstName shouldBe "Alex"
           body.icsHistory shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun `should return the ICS feedback id as icsFeedbackId when feedback exists`() {
+      val appointment = appointmentHelper.createAppointment(referral)
+      val icsAppointment = appointmentHelper.createAppointmentIcs(
+        appointment = appointment,
+        delivery = appointmentHelper.createAppointmentDelivery(AppointmentDeliveryMethod.PHONE_CALL, "Reason"),
+        user = testUser,
+        communications = listOf("Phone call"),
+      )
+      appointmentHelper.createAppointmentStatusHistory(appointment)
+      val feedback = appointmentHelper.createIcsFeedback(icsAppointment, testUser)
+
+      webTestClient.get()
+        .uri(detailsPath(icsAppointment.id))
+        .headers(setAuthorisation())
+        .exchange()
+        .expectStatus().isOk
+        .expectBody<IcsAppointmentDetailsBffDto>()
+        .consumeWith { result ->
+          result.responseBody!!.icsFeedbackId shouldBe feedback.id
         }
     }
 
