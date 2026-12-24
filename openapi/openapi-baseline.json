@@ -2898,6 +2898,10 @@
       },
       "IcsAppointmentDetailsBffDto": {
         "properties": {
+          "appointmentHistoryId": {
+            "format": "uuid",
+            "type": "string"
+          },
           "bookedByEmailAddress": {
             "type": "string"
           },
@@ -2914,6 +2918,9 @@
             },
             "type": "array"
           },
+          "referralFirstName": {
+            "type": "string"
+          },
           "sessionCommunications": {
             "items": {
               "type": "string"
@@ -2928,10 +2935,12 @@
           }
         },
         "required": [
+          "appointmentHistoryId",
           "bookedByEmailAddress",
           "bookedByName",
           "date",
           "icsHistory",
+          "referralFirstName",
           "sessionCommunications",
           "sessionMethod",
           "startTime"
