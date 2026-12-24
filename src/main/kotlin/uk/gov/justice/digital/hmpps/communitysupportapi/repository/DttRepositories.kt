@@ -12,4 +12,5 @@ interface ReferenceDttVersionRepository : JpaRepository<ReferenceDttVersion, UUI
 
 interface DttSubmissionRepository : JpaRepository<DttSubmission, UUID> {
   fun findByIdAndReferralId(id: UUID, referralId: UUID): DttSubmission?
+  fun findAllByReferralIdOrderByCreatedAtDesc(referralId: UUID): List<DttSubmission>
 }

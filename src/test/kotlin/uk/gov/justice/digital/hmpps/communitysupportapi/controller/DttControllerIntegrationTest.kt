@@ -23,6 +23,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReportBffResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.IntegrationTestBase
 import uk.gov.justice.digital.hmpps.communitysupportapi.integration.ReferralTestSupport
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
@@ -426,6 +427,56 @@ class DttControllerIntegrationTest : IntegrationTestBase() {
     assertUnauthorized(GET, checkAnswersUri)
     assertForbiddenWrongRole(GET, checkAnswersUri)
     assertNotFound(GET, "/bff/referral/ZZ9999ZZ/report/jcs/check-answers")
+  }
+
+  @Test
+  fun `returns DTT report submissions ordered by newest first`() {
+    val olderSubmissionId = UUID.randomUUID()
+    val newerSubmissionId = UUID.randomUUID()
+    jdbc.update(
+      "INSERT INTO dtt_submission (id, referral_id, version_id, created_at, created_by) VALUES (?, ?, ?, TIMESTAMP '2026-01-01 10:00:00+00', 'test-user')",
+      olderSubmissionId,
+      referralId,
+      versionId,
+    )
+    jdbc.update(
+      "INSERT INTO dtt_submission (id, referral_id, version_id, created_at, created_by) VALUES (?, ?, ?, TIMESTAMP '2026-02-01 10:00:00+00', 'test-user')",
+      newerSubmissionId,
+      referralId,
+      versionId,
+    )
+
+    val response = webTestClient.get()
+      .uri("/bff/referral/$referralReference/reports")
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<ReportBffResponse>()
+      .returnResult().responseBody!!
+
+    response.reports.map { it.id } shouldBe listOf(newerSubmissionId, olderSubmissionId)
+    response.reports.map { it.type } shouldBe listOf("Justice Capital Survey", "Justice Capital Survey")
+  }
+
+  @Test
+  fun `returns an empty reports list when the referral has no submissions`() {
+    val response = webTestClient.get()
+      .uri("/bff/referral/$referralReference/reports")
+      .headers(setAuthorisation())
+      .exchange()
+      .expectStatus().isOk
+      .expectBody<ReportBffResponse>()
+      .returnResult().responseBody!!
+
+    response.reports shouldBe emptyList()
+  }
+
+  @Test
+  fun `reports endpoint requires authorization and an existing referral`() {
+    val reportsUri = "/bff/referral/$referralReference/reports"
+    assertUnauthorized(GET, reportsUri)
+    assertForbiddenWrongRole(GET, reportsUri)
+    assertNotFound(GET, "/bff/referral/ZZ9999ZZ/reports")
   }
 
   @Test

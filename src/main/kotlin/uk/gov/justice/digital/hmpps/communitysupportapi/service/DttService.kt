@@ -11,6 +11,8 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReportBffResponse
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReportContent
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttQuestionAnswerType
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmission
 import uk.gov.justice.digital.hmpps.communitysupportapi.entity.DttSubmissionScore
@@ -76,6 +78,14 @@ class DttService(
       submission.freeTextAnswers.associate { it.questionId to it.freeText }
 
     return DttSubmissionBffDto.from(submission.id, version, answers)
+  }
+
+  @Transactional(readOnly = true)
+  fun getReports(caseReference: String): ReportBffResponse {
+    val referral = referralLookupService.findByCaseIdentifier(caseReference)
+    val reports = submissions.findAllByReferralIdOrderByCreatedAtDesc(referral.id)
+      .map { ReportContent(id = it.id, type = "Justice Capital Survey", createdAt = it.createdAt) }
+    return ReportBffResponse(reports)
   }
 
   @Transactional

@@ -21,6 +21,7 @@ import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionRequest
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.DttSubmissionResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.JcsStartBffDto
 import uk.gov.justice.digital.hmpps.communitysupportapi.dto.QuestionGroupBffDto
+import uk.gov.justice.digital.hmpps.communitysupportapi.dto.ReportBffResponse
 import uk.gov.justice.digital.hmpps.communitysupportapi.service.DttService
 import uk.gov.justice.hmpps.kotlin.auth.HmppsAuthenticationHolder
 import java.util.UUID
@@ -87,6 +88,20 @@ class DttController(
   )
   @GetMapping("/bff/referral/{caseReference}/report/jcs/submissions/{submissionId}")
   fun getSubmission(@PathVariable caseReference: String, @PathVariable submissionId: UUID): DttSubmissionBffDto = dttService.getSubmission(caseReference, submissionId)
+
+  @Operation(summary = "Get the reports submitted for a referral")
+  @ApiResponses(
+    value = [
+      ApiResponse(
+        responseCode = "200",
+        description = "Referral reports retrieved",
+        content = [Content(mediaType = "application/json", schema = Schema(implementation = ReportBffResponse::class))],
+      ),
+      ApiResponse(responseCode = "404", description = "Referral not found", content = [Content(mediaType = "application/json")]),
+    ],
+  )
+  @GetMapping("/bff/referral/{caseReference}/reports")
+  fun getReports(@PathVariable caseReference: String): ReportBffResponse = dttService.getReports(caseReference)
 
   @Operation(summary = "Submit Distance Travelled Tool answers for a referral")
   @PostMapping("/referral/{referralReference}/dtt/submissions")
