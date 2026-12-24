@@ -2908,11 +2908,21 @@
             "format": "date",
             "type": "string"
           },
+          "icsFeedbackId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "icsHistory": {
             "items": {
               "$ref": "#/components/schemas/IcsAppointmentHistoryItemDto"
             },
             "type": "array"
+          },
+          "referralFirstName": {
+            "type": "string"
           },
           "sessionCommunications": {
             "items": {
@@ -2932,6 +2942,7 @@
           "bookedByName",
           "date",
           "icsHistory",
+          "referralFirstName",
           "sessionCommunications",
           "sessionMethod",
           "startTime"
