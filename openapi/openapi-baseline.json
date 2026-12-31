@@ -646,7 +646,8 @@
               "IN_PERSON",
               "IN_PERSON_PROBATION_OFFICE",
               "IN_PERSON_OTHER_LOCATION",
-              "IN_PERSON_PRISON"
+              "IN_PERSON_PRISON",
+              null
             ],
             "type": [
               "string",
@@ -1082,19 +1083,34 @@
       "ArnsRiskDto": {
         "properties": {
           "current": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "currentConcernsText": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "previous": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "previousConcernsText": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "risk": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -1310,7 +1326,8 @@
             "enum": [
               "DELIVERY_PARTNER",
               "PROBATION_PRACTITIONER",
-              "REFERRAL_USER"
+              "REFERRAL_USER",
+              null
             ],
             "type": [
               "string",
@@ -1900,7 +1917,8 @@
               "CONTACT_SESSION",
               "POST_RELEASE_SESSION",
               "PRE_RELEASE_SESSION",
-              "HANDOVER_SESSION"
+              "HANDOVER_SESSION",
+              null
             ],
             "type": [
               "string",
@@ -1942,7 +1960,6 @@
         },
         "required": [
           "date",
-          "sessionCommunication",
           "sessionMethodRequest",
           "time"
         ],
@@ -3353,67 +3370,63 @@
         "type": "object"
       },
       "InPersonAppointment": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/SessionMethod"
+        "properties": {
+          "addressLine1": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          {
-            "properties": {
-              "addressLine1": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "addressLine2": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "county": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "postcode": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "prisonCode": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "prisonName": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "probationOfficeName": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "townOrCity": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "type": "object"
+          "addressLine2": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "county": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prisonCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prisonName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "probationOfficeName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "townOrCity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
           }
-        ],
+        },
         "required": [
           "type"
-        ]
+        ],
+        "type": "object"
       },
       "IssuesAndConcernsRequest": {
         "properties": {
@@ -5035,7 +5048,10 @@
           "service_days": {
             "description": "The number of service days allocated to the referral",
             "format": "int32",
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -5045,11 +5061,17 @@
           "target_service_completion_date": {
             "description": "The target service completion date for the referral",
             "format": "date-time",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "target_service_completion_reason": {
             "description": "The reason the target service completion date was set",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -5085,7 +5107,6 @@
           }
         },
         "required": [
-          "incomingAnswerDetails",
           "questionId"
         ],
         "type": "object"
@@ -5303,9 +5324,6 @@
         "properties": {
           "appointmentCategory": {
             "type": "string"
-          },
-          "type": {
-            "type": "string"
           }
         },
         "required": [
@@ -5424,8 +5442,6 @@
         },
         "required": [
           "details",
-          "pathways",
-          "shouldNotify",
           "title"
         ],
         "type": "object"
@@ -5689,25 +5705,21 @@
         "type": "object"
       },
       "VirtualAppointment": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/SessionMethod"
+        "properties": {
+          "type": {
+            "type": "string"
           },
-          {
-            "properties": {
-              "whyNotInPersonReason": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "type": "object"
+          "whyNotInPersonReason": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
-        ],
+        },
         "required": [
           "type"
-        ]
+        ],
+        "type": "object"
       },
       "WithdrawReferralRequest": {
         "properties": {
